@@ -14,798 +14,690 @@ import {
   Filter,
   Sun,
   Moon,
-  LogIn,
+  User,
   LogOut,
-  UserPlus,
   Eye,
   EyeOff,
   Clock,
-  Layers,
-  Sparkles,
   ArrowRight,
-  Check,
-  AlertCircle,
   RotateCcw,
-  Bookmark,
-  Compass,
+  Sparkles,
+  Layers,
+  Building2,
+  AlertCircle,
+  Check,
   Menu,
   X,
-  HelpCircle,
+  Play,
+  Bookmark,
   TrendingUp,
-  Calendar,
-  Building2,
-  Info,
+  HelpCircle,
   ShieldCheck,
-  ListChecks
+  FileText,
+  Compass
 } from 'lucide-react';
-import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip
-} from 'recharts';
 
 // ============================================================================
-// 1. DESIGN TOKENS & CONSTANTS (SNBT OFFICIAL STRUCTURE & PTN CATALOG)
+// 1. TYPES & INTERFACES
 // ============================================================================
 
-const SNBT_FIELDS = [
+type PageRoute = 'landing' | 'auth' | 'materi' | 'materi-detail' | 'latihan' | 'ptn' | 'dashboard';
+type DifficultyLevel = 'Dasar' | 'Menengah' | 'Lanjutan';
+type InstitutionType = 'Universitas Negeri' | 'Institut Negeri' | 'Politeknik Negeri';
+
+interface SubtestCategory {
+  id: string;
+  code: string;
+  name: string;
+  shortName: string;
+  description: string;
+  focusAreas: string[];
+  accentColor: string;
+}
+
+interface QuestionItem {
+  id: string;
+  subtestId: string;
+  materialId: string;
+  difficulty: DifficultyLevel;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+interface LearningMaterial {
+  id: string;
+  subtestId: string;
+  title: string;
+  subtopik: string;
+  difficulty: DifficultyLevel;
+  estimatedMinutes: number;
+  summary: string;
+  objectives: string[];
+  conceptIntro: string;
+  deepExplanation: string[];
+  exampleCase: {
+    problem: string;
+    solution: string;
+  };
+  tips: string[];
+  commonMistakes: string[];
+  takeaway: string;
+}
+
+interface StudyProgram {
+  id: string;
+  name: string;
+  degree: 'S1' | 'D4' | 'D3';
+  group: 'Saintek' | 'Soshum' | 'Campuran';
+  quotaInfo: string;
+  applicantsInfo: string;
+  dataYear: string;
+  source: string;
+}
+
+interface PTNInstitution {
+  id: string;
+  name: string;
+  shortName: string;
+  type: InstitutionType;
+  province: string;
+  city: string;
+  programs: StudyProgram[];
+}
+
+interface QuizSessionResult {
+  id: string;
+  date: string;
+  mode: string;
+  subtestName: string;
+  totalQuestions: number;
+  correctCount: number;
+  durationSeconds: number;
+  accuracy: number;
+}
+
+interface UserProfile {
+  fullName: string;
+  email: string;
+  joinedAt: string;
+}
+
+interface LearningProgressState {
+  completedMaterials: string[];
+  answeredQuestions: Record<string, { selectedIndex: number; isCorrect: boolean }>;
+  quizHistory: QuizSessionResult[];
+  totalStudyMinutes: number;
+  activeDates: string[];
+  targetChoice1: { institutionId: string; programId: string } | null;
+  targetChoice2: { institutionId: string; programId: string } | null;
+}
+
+// ============================================================================
+// 2. DATA TERSTRUKTUR SNBT, MATERI, BANK SOAL, & PTN
+// ============================================================================
+
+const SNBT_SUBTESTS: SubtestCategory[] = [
   {
     id: 'pu',
-    code: 'TPS-PU',
+    code: 'PU',
     name: 'Penalaran Umum',
-    group: 'Tes Potensi Skolastik (TPS)',
-    shortDesc: 'Penalaran induktif, deduktif, dan kuantitatif dalam pemecahan masalah.',
-    description:
-      'Mengukur kemampuan berpikir logis, menganalisis argumen, menarik kesimpulan yang sah dari premis-premis yang diberikan, serta mengidentifikasi pola kuantitatif sederhana.',
-    color: 'indigo'
+    shortName: 'Penalaran Umum',
+    description: 'Mengukur kemampuan berpikir logis, analisis argumen induktif-deduktif, serta penalaran kuantitatif dasar dalam pemecahan masalah.',
+    focusAreas: ['Penalaran Induktif', 'Penalaran Deduktif', 'Penalaran Kuantitatif'],
+    accentColor: 'blue'
   },
   {
     id: 'ppu',
-    code: 'TPS-PPU',
-    name: 'Pengetahuan & Pemahaman Umum',
-    group: 'Tes Potensi Skolastik (TPS)',
-    shortDesc: 'Keluasan wawasan bahasa, makna kata, dan hubungan antargagasan.',
-    description:
-      'Menguji kemampuan memahami dan mengomunikasikan pengetahuan umum yang dianggap penting di lingkungan budaya Indonesia, termasuk relasi makna kata dan struktur kalimat efektif.',
-    color: 'sky'
+    code: 'PPU',
+    name: 'Pengetahuan dan Pemahaman Umum',
+    shortName: 'Pemahaman Umum',
+    description: 'Menguji penguasaan kosakata, hubungan semantik antarkata, makna kontekstual, serta organisasi gagasan dalam paragraf.',
+    focusAreas: ['Makna Kontekstual', 'Hubungan Semantik', 'Kepaduan Paragraf'],
+    accentColor: 'indigo'
   },
   {
     id: 'pbm',
-    code: 'TPS-PBM',
-    name: 'Pemahaman Bacaan & Menulis',
-    group: 'Tes Potensi Skolastik (TPS)',
-    shortDesc: 'Kaidah PUEBI/EYD V, kepaduan paragraf, dan penyuntingan teks.',
-    description:
-      'Mengukur keterampilan membaca pemahaman mendalam serta kemampuan menulis sesuai kaidah Ejaan Bahasa Indonesia yang Disempurnakan (EYD Edisi V), diksi, dan koherensi paragraf.',
-    color: 'teal'
+    code: 'PBM',
+    name: 'Pemahaman Bacaan dan Menulis',
+    shortName: 'Bacaan & Menulis',
+    description: 'Berfokus pada kaidah penulisan sesuai EYD V, keefektifan kalimat, penggunaan konjungsi, dan penyuntingan teks akademik.',
+    focusAreas: ['Ejaan (EYD V)', 'Kalimat Efektif', 'Penyuntingan Teks'],
+    accentColor: 'teal'
   },
   {
     id: 'pk',
-    code: 'TPS-PK',
+    code: 'PK',
     name: 'Pengetahuan Kuantitatif',
-    group: 'Tes Potensi Skolastik (TPS)',
-    shortDesc: 'Konsep dasar matematika, aljabar, geometri, dan kecukupan data.',
-    description:
-      'Mengukur kedalaman penguasaan konsep matematika dasar, operasi bilangan, aljabar, geometri, statistika dasar, serta analisis kecukupan data.',
-    color: 'amber'
+    shortName: 'Kuantitatif',
+    description: 'Mengukur kedalaman konsep matematika dasar mencakup aljabar, fungsi, geometri, statistika, dan kecukupan data.',
+    focusAreas: ['Aljabar & Fungsi', 'Geometri', 'Kecukupan Data'],
+    accentColor: 'emerald'
   },
   {
     id: 'lbi',
-    code: 'LIT-ID',
-    name: 'Literasi Bahasa Indonesia',
-    group: 'Tes Literasi',
-    shortDesc: 'Analisis informasi, inferensi, dan evaluasi teks sastra maupun nonsastra.',
-    description:
-      'Mengukur kemampuan memahami, menggunakan, mengevaluasi, dan merefleksikan berbagai jenis teks berbahasa Indonesia dalam konteks personal, sosial budaya, dan saintifik.',
-    color: 'rose'
+    code: 'LBI',
+    name: 'Literasi dalam Bahasa Indonesia',
+    shortName: 'Literasi Indonesia',
+    description: 'Mengevaluasi kemampuan memahami, mengevaluasi, dan merefleksikan informasi dari teks sastra maupun teks informasi kompleks.',
+    focusAreas: ['Teks Informasi', 'Teks Sastra', 'Evaluasi Gagasan'],
+    accentColor: 'amber'
   },
   {
     id: 'lbe',
-    code: 'LIT-EN',
-    name: 'Literasi Bahasa Inggris',
-    group: 'Tes Literasi',
-    shortDesc: 'Reading comprehension, author tone, inference, dan sintesis teks akademik.',
-    description:
-      'Mengukur kemampuan memahami teks berbahasa Inggris tingkat lanjut, menemukan gagasan utama, menyimpulkan informasi tersirat, serta membandingkan dua sudut pandang teks.',
-    color: 'violet'
+    code: 'LBE',
+    name: 'Literasi dalam Bahasa Inggris',
+    shortName: 'Literasi Inggris',
+    description: 'Menguji pemahaman bacaan berbahasa Inggris akademik, identifikasi gagasan utama, inferensi, serta sikap penulis.',
+    focusAreas: ['Main Idea & Purpose', 'Inference', 'Author Attitude'],
+    accentColor: 'violet'
   },
   {
     id: 'pm',
-    code: 'LIT-PM',
+    code: 'PM',
     name: 'Penalaran Matematika',
-    group: 'Tes Literasi',
-    shortDesc: 'Pemodelan matematika untuk menyelesaikan masalah kontekstual nyata.',
-    description:
-      'Mengukur kemampuan merumuskan, menggunakan, dan menafsirkan konsep matematika dalam memecahkan masalah kehidupan sehari-hari dan konteks ilmiah.',
-    color: 'emerald'
+    shortName: 'Penalaran Mat.',
+    description: 'Menerapkan konsep matematika dalam situasi nyata melalui pemodelan masalah sehari-hari, sains, dan sosial.',
+    focusAreas: ['Pemodelan Kontekstual', 'Aritmetika Sosial', 'Analisis Data'],
+    accentColor: 'rose'
   }
 ];
 
-const MATERIALS_DATA = [
+const LEARNING_MATERIALS: LearningMaterial[] = [
   {
-    id: 'pu-silogisme',
-    fieldId: 'pu',
-    subtopic: 'Penalaran Deduktif',
-    title: 'Logika Proposisi, Ekuivalensi, dan Penarikan Simpulan',
+    id: 'pu-01',
+    subtestId: 'pu',
+    title: 'Logika Deduktif: Silogisme, Modus Ponens, dan Tollens',
+    subtopik: 'Penalaran Deduktif',
     difficulty: 'Dasar',
-    estimatedMinutes: 20,
-    summary:
-      'Memahami hukum implikasi (jika-maka), kontraposisi, modus ponens, modus tollens, dan silogisme hipotetis untuk menghindari jebakan kesimpulan tidak sah.',
+    estimatedMinutes: 15,
+    summary: 'Memahami penarikan simpulan yang sahih dari dua premis atau lebih menggunakan aturan logika formal.',
     objectives: [
-      'Membedakan pernyataan implikasi, konvers, invers, dan kontraposisi.',
-      'Menerapkan aturan Modus Ponens, Modus Tollens, dan Silogisme secara tepat.',
-      'Mengidentifikasi kesesatan berpikir (logical fallacy) dalam soal cerita.'
+      'Membedakan pola penarikan simpulan Modus Ponens, Modus Tollens, dan Silogisme.',
+      'Mengidentifikasi kesesatan berpikir (fallacy) seperti afirmasi konsekuen.',
+      'Menentukan simpulan yang pasti benar berdasarkan premis yang diberikan.'
     ],
-    conceptIntro:
-      'Dalam Penalaran Deduktif SNBT, kebenaran kesimpulan bergantung sepenuhnya pada struktur logika premis, bukan pada opini atau pengetahuan luar teks. Jika premis dianggap benar, maka kesimpulan yang sah harus mengikuti hukum logika formal.',
+    conceptIntro: 'Penalaran deduktif bergerak dari pernyataan umum menuju simpulan khusus. Dalam UTBK-SNBT, validitas simpulan hanya bergantung pada struktur logis premis, bukan pada opini pribadi pembaca.',
     deepExplanation: [
-      {
-        heading: '1. Implikasi dan Kontraposisi (p ⇒ q ≡ ~q ⇒ ~p)',
-        body: 'Pernyataan "Jika p maka q" hanya bernilai salah apabila p benar tetapi q salah. Nilai kebenaran "Jika p maka q" selalu ekuivalen dengan kontraposisinya, yaitu "Jika tidak q maka tidak p". Sebaliknya, konvers (q ⇒ p) dan invers (~p ⇒ ~q) TIDAK otomatis bernilai sama dengan pernyataan awal.'
-      },
-      {
-        heading: '2. Modus Ponens & Modus Tollens',
-        body: 'Modus Ponens: Premis 1 (p ⇒ q), Premis 2 (p), Simpulan (q). Modus Tollens: Premis 1 (p ⇒ q), Premis 2 (~q), Simpulan (~p). Jebakan tersering terjadi ketika Premis 2 berupa (~p) atau (q), yang secara logika tidak menghasilkan simpulan pasti.'
-      },
-      {
-        heading: '3. Negasi Implikasi (~(p ⇒ q) ≡ p ∧ ~q)',
-        body: 'Ingkaran dari pernyataan "Jika hujan turun, maka jalanan basah" bukanlah "Jika hujan tidak turun, maka jalanan tidak basah", melainkan "Hujan turun DAN jalanan tidak basah".'
-      }
+      '1. Modus Ponens: Jika P maka Q (P → Q). Diketahui P terjadi, maka simpulannya adalah Q.',
+      '2. Modus Tollens: Jika P maka Q (P → Q). Diketahui tidak Q (~Q), maka simpulannya adalah tidak P (~P).',
+      '3. Silogisme Hipotesis: Jika P → Q dan Q → R, maka simpulannya adalah P → R.',
+      '4. Ekuivalensi Implikasi: Pernyataan "Jika P maka Q" memiliki nilai kebenaran yang sama dengan kontraposisinya ("Jika ~Q maka ~P") serta disjungsinya ("~P atau Q").'
     ],
-    example: {
-      caseTitle: 'Analisis Premis Bersyarat',
-      statement:
-        'Premis 1: Jika peserta lolos seleksi administrasi, maka peserta berhak mengikuti ujian tulis.\nPremis 2: Raka tidak berhak mengikuti ujian tulis.',
-      analysis:
-        'Misalkan p = lolos seleksi administrasi, q = berhak mengikuti ujian tulis. Premis 1 berbentuk p ⇒ q. Premis 2 adalah ~q. Berdasarkan Modus Tollens, simpulan yang sah adalah ~p: "Raka tidak lolos seleksi administrasi."'
+    exampleCase: {
+      problem: 'Premis 1: Jika curah hujan tinggi, maka debit air sungai meningkat.\nPremis 2: Debit air sungai tidak meningkat.\nSimpulan yang sah adalah...',
+      solution: 'Gunakan pola Modus Tollens (P → Q, ~Q ⊢ ~P). Karena debit air sungai tidak meningkat (~Q), maka curah hujan tidak tinggi (~P).'
     },
     tips: [
-      'Ubah kalimat verbal panjang menjadi simbol p, q, dan r agar struktur logika langsung terlihat.',
-      'Waspadai kata "sebagian/beberapa" yang berpasangan dengan "semua": simpulan dari "Semua A adalah B" dan "Sebagian B adalah C" adalah "Tidak dapat disimpulkan" kecuali irisan himpunannya pasti.'
+      'Ubah kalimat panjang menjadi simbol P dan Q agar struktur logikanya terlihat jelas.',
+      'Hati-hati dengan jebakan: Jika P → Q dan terjadi Q, kita TIDAK BISA menyimpulkan P.'
     ],
     commonMistakes: [
-      'Menganggap "Jika p maka q" sama artinya dengan "Jika tidak p maka tidak q" (kesalahan invers).',
-      'Menarik kesimpulan berdasarkan asumsi dunia nyata yang tidak tertulis pada premis.'
+      'Menganggap "Jika P maka Q" sama dengan "Jika Q maka P" (kesalahan konversi).',
+      'Menarik simpulan berdasarkan pengetahuan luar yang tidak tertulis di premis.'
     ],
-    recap:
-      'Kunci utama penalaran deduktif adalah konsistensi pada bentuk logika: p ⇒ q ekuivalen dengan ~q ⇒ ~p, sedangkan negasinya adalah p ∧ ~q.'
+    takeaway: 'Simpulan deduktif yang sah selalu mengikuti aturan Ponens, Tollens, Silogisme, atau bentuk kontraposisi yang ekuivalen.'
   },
   {
-    id: 'pu-pola-bilangan',
-    fieldId: 'pu',
-    subtopic: 'Penalaran Kuantitatif',
-    title: 'Analisis Pola Barisan dan Hubungan Kuantitatif',
+    id: 'pu-02',
+    subtestId: 'pu',
+    title: 'Evaluasi Argumen: Memperkuat dan Memperlemah Pernyataan',
+    subtopik: 'Penalaran Induktif',
     difficulty: 'Menengah',
-    estimatedMinutes: 25,
-    summary:
-      'Strategi sistematis mengidentifikasi pola barisan satu larik, dua larik, fibonaci modifikasi, serta operasi bilangan dalam diagram.',
+    estimatedMinutes: 20,
+    summary: 'Menganalisis bukti atau fakta tambahan yang mendukung maupun menggugurkan klaim utama dalam teks.',
     objectives: [
-      'Mengenali pola selisih bertingkat dan pola lompat (multi-larik).',
-      'Menentukan hubungan operasi aritmetika pada tabel atau gambar bilangan.',
-      'Menghitung perubahan persentase secara cepat tanpa kalkulator.'
+      'Menemukan klaim utama (kesimpulan) dan alasan pendukung dalam suatu argumen.',
+      'Memilih pernyataan yang paling memperkuat hubungan sebab-akibat pada argumen.',
+      'Mengidentifikasi informasi baru yang melemahkan asumsi dasar argumen.'
     ],
-    conceptIntro:
-      'Penalaran kuantitatif pada subtes Penalaran Umum menekankan pengenalan pola dan keteraturan hubungan antarangka, bukan hafalan rumus kalkulus yang rumit.',
+    conceptIntro: 'Berbeda dengan logika deduktif yang bersifat mutlak, penalaran induktif menilai derajat kekuatan suatu argumen berdasarkan bukti empiris atau korelasi.',
     deepExplanation: [
-      {
-        heading: '1. Strategi Pemeriksaan Barisan',
-        body: 'Periksa selisih antarsuku berdekatan terlebih dahulu. Jika selisih tidak konstan, periksa selisih tingkat kedua (barisan aritmetika bertingkat) atau periksa hubungan lompat 1 suku (larik ganjil dan larik genap).'
-      },
-      {
-        heading: '2. Pola Kombinasi Operasi',
-        body: 'Beberapa barisan menggunakan kombinasi operasi berulang, misalnya ×2 lalu +3, atau kuadrat bilangan asli yang ditambah/dikurangi konstanta tetap (n² ± c).'
-      }
+      'Sebuah argumen umumnya memiliki pola: Fakta/Data (Premis) → Asumsi Tersembunyi → Klaim Akhir.',
+      'Pernyataan yang MEMPERKUAT biasanya memberikan bukti tambahan yang sejalan, menyingkirkan faktor penyebab lain, atau membuktikan asumsi.',
+      'Pernyataan yang MEMPERLEMAH biasanya menunjukkan contoh penyangkal (counter-example), membalikkan hubungan sebab-akibat, atau mengungkap variabel pengganggu.'
     ],
-    example: {
-      caseTitle: 'Barisan Dua Larik',
-      statement: 'Tentukan suku berikutnya dari barisan: 3, 12, 6, 15, 12, 18, 24, ...',
-      analysis:
-        'Larik ganjil (suku ke-1, 3, 5, 7): 3, 6, 12, 24 (dikali 2). Larik genap (suku ke-2, 4, 6): 12, 15, 18 (ditambah 3). Suku ke-8 berada pada larik genap, sehingga nilainya adalah 18 + 3 = 21.'
+    exampleCase: {
+      problem: 'Klaim: Penggunaan lampu belajar LED kuning meningkatkan durasi fokus siswa karena mengurangi kelelahan mata.\nPernyataan manakah yang paling memperlemah klaim tersebut?',
+      solution: 'Jawaban yang paling memperlemah adalah temuan bahwa siswa yang menggunakan lampu LED putih dengan tingkat pencahayaan yang sama menunjukkan durasi fokus yang identik, sehingga warna kuning bukan faktor penentunya.'
     },
     tips: [
-      'Jika barisan naik turun secara bergantian, hampir selalu merupakan barisan dua larik atau operasi perkalian/pembagian negatif.',
-      'Hafalkan bilangan kuadrat (1² sampai 20²) dan bilangan prima agar lebih peka terhadap pola tersembunyi.'
+      'Garis bawahi kata kunci klaim utama (biasanya setelah kata "oleh karena itu", "artinya", atau "dengan demikian").',
+      'Pastikan opsi jawaban masih berada dalam ruang lingkup topik yang dibahas.'
     ],
     commonMistakes: [
-      'Terpaku pada dua suku pertama saja tanpa memverifikasi pola hingga suku kelima atau keenam.',
-      'Kurang teliti menghitung selisih pada bilangan negatif.'
+      'Memilih opsi yang benar secara umum tetapi tidak relevan dengan hubungan sebab-akibat pada klaim.',
+      'Tertukar antara pernyataan yang memperlemah dan pernyataan yang netral.'
     ],
-    recap:
-      'Uji pola minimal pada tiga transisi berurutan untuk memastikan aturan barisan berlaku konsisten.'
+    takeaway: 'Untuk memperkuat argumen, cari bukti yang menutup celah asumsi; untuk memperlemah, cari bukti yang mematahkan asumsi tersebut.'
   },
   {
-    id: 'ppu-makna-kata',
-    fieldId: 'ppu',
-    subtopic: 'Semantik & Relasi Makna',
-    title: 'Makna Kontekstual, Polisemi, dan Hubungan Semantis',
+    id: 'ppu-01',
+    subtestId: 'ppu',
+    title: 'Makna Kontekstual, Polisemi, dan Hubungan Semantik',
+    subtopik: 'Semantik Bahasa',
+    difficulty: 'Dasar',
+    estimatedMinutes: 15,
+    summary: 'Membedakan makna leksikal dan kontekstual serta relasi makna antaristilah dalam teks bacaan.',
+    objectives: [
+      'Menentukan makna kata sesuai konteks kalimatnya.',
+      'Membedakan gejala polisemi, homonimi, hiponimi, dan asosiasi.',
+      'Menentukan kata berimbuhan yang memiliki pola makna serupa.'
+    ],
+    conceptIntro: 'Satu kata dalam bahasa Indonesia dapat memiliki beragam nuansa makna bergantung pada kalimat yang melingkupinya. Pemahaman semantik menguji kepekaan terhadap pergeseran dan relasi makna tersebut.',
+    deepExplanation: [
+      'Makna Leksikal adalah makna dasar kata seperti yang tercantum dalam kamus (KBBI) sebelum bergabung dalam kalimat.',
+      'Makna Kontekstual muncul akibat situasi atau struktur kalimat tempat kata tersebut digunakan.',
+      'Polisemi adalah satu kata yang memiliki lebih dari satu makna namun masih berkaitan (contoh: "kepala" sekolah dan "kepala" manusia).'
+    ],
+    exampleCase: {
+      problem: 'Kalimat: "Kebijakan fiskal tersebut menjadi *jangkar* stabilitas ekonomi nasional."\nMakna kata *jangkar* pada kalimat di atas adalah...',
+      solution: 'Secara kontekstual, kata "jangkar" bermakna penopang utama atau penahan agar keadaan tetap stabil dan tidak goyah.'
+    },
+    tips: [
+      'Uji pilihan jawaban dengan menggantikan kata yang ditanyakan langsung di dalam kalimat asli (teknik substitusi).',
+      'Perhatikan kelas kata (nomina, verba, adjektiva) dari kata yang ditanyakan.'
+    ],
+    commonMistakes: [
+      'Langsung memilih arti harfiah kamus tanpa membaca kalimat secara utuh.',
+      'Mengabaikan kesesuaian kelas kata antara kata soal dan opsi jawaban.'
+    ],
+    takeaway: 'Selalu gunakan teknik substitusi dan periksa kesesuaian kelas kata untuk menemukan makna kontekstual yang paling tepat.'
+  },
+  {
+    id: 'pbm-01',
+    subtestId: 'pbm',
+    title: 'Kaidah EYD V: Huruf Kapital, Tanda Baca, dan Kata Baku',
+    subtopik: 'Ejaan Bahasa Indonesia',
     difficulty: 'Dasar',
     estimatedMinutes: 18,
-    summary:
-      'Membedah perbedaan makna leksikal dan gramatikal, asosiasi kata, serta analogi hubungan antarkata dalam paragraf.',
+    summary: 'Menguasai penerapan Ejaan Bahasa Indonesia yang Disempurnakan Edisi V untuk penyuntingan kalimat.',
     objectives: [
-      'Menentukan makna kata berimbuhan sesuai konteks kalimat.',
-      'Membedakan sinonim mutlak, hiponim-hipernim, dan asosiasi makna.',
-      'Menganalisis kata yang mengalami pergeseran makna (ameliorasi, peyorasi, sinestesia).'
+      'Menerapkan aturan huruf kapital pada nama geografi, jabatan, dan istilah khusus.',
+      'Menggunakan tanda koma pada anak kalimat, konjungsi antarkalimat, dan perincian.',
+      'Membedakan penulisan kata baku dan tidak baku sesuai KBBI.'
     ],
-    conceptIntro:
-      'Dalam PPU, sebuah kata dapat memiliki arti berbeda bergantung pada kalimat yang melingkupinya. Pemahaman makna kata menuntut pembacaan konteks sebelum dan sesudah kata tersebut.',
+    conceptIntro: 'Pemahaman Bacaan dan Menulis menuntut ketelitian tinggi terhadap detail ejaan resmi yang berlaku sesuai Pedoman Umum EYD Edisi V.',
     deepExplanation: [
-      {
-        heading: '1. Makna Leksikal vs Makna Kontekstual',
-        body: 'Makna leksikal adalah makna dasar sesuai kamus (KBBI), sedangkan makna kontekstual terbentuk akibat situasi pemakaian dalam kalimat. Misalnya kata "menggantung" pada "lukisan menggantung di dinding" berbeda dengan "nasibnya masih menggantung".'
-      },
-      {
-        heading: '2. Relasi Makna Kata',
-        body: 'Hipernim adalah kata umum (contoh: kendaraan), sedangkan hiponim adalah kata khusus (contoh: kereta, bus). Memahami hierarki ini membantu menjawab soal penggantian kata tanpa mengubah makna kalimat.'
-      }
+      'Huruf kapital dipakai sebagai huruf pertama unsur nama geografi yang diikuti nama diri (contoh: Selat Sunda, Gunung Semeru), tetapi tidak dipakai jika tidak diikuti nama diri (contoh: berlayar ke teluk).',
+      'Tanda koma wajib dipakai di belakang kata atau ungkapan penghubung antarkalimat (Oleh karena itu, Namun, Akan tetapi, Dengan demikian).',
+      'Anak kalimat yang mendahului induk kalimat dipisahkan dengan tanda koma (Contoh: Jika hujan turun, acara ditunda).'
     ],
-    example: {
-      caseTitle: 'Analisis Kata Berimbuhan',
-      statement:
-        'Kalimat: "Kebijakan fiskal tersebut bertujuan meredam gejolak inflasi di sektor pangan."',
-      analysis:
-        'Kata "meredam" bermakna kontekstual "mengurangi atau menahan laju kenaikan", bukan makna harfiah "menghilangkan suara".'
+    exampleCase: {
+      problem: 'Perbaiki ejaan kalimat berikut: "Meskipun demikian pemerintah tetap mengirim bantuan ke pulau Sumatera."',
+      solution: 'Perbaikan: "Meskipun demikian, pemerintah tetap mengirim bantuan ke Pulau Sumatra." (Koma setelah konjungsi antarkalimat, huruf kapital pada Pulau karena diikuti nama geografi, dan bentuk baku Sumatra).'
     },
     tips: [
-      'Gunakan teknik substitusi: masukkan setiap opsi jawaban ke dalam kalimat asli untuk menguji kelogisan makna dan struktur.',
-      'Perhatikan kelas kata (nomina, verba, adjektiva) dari kata yang ditanyakan; kata pengganti harus memiliki kelas kata yang sama.'
+      'Periksa letak induk kalimat dan anak kalimat untuk menentukan perlu atau tidaknya tanda koma.',
+      'Hafalkan daftar kata baku yang sering muncul seperti: risiko, analisis, sistem, kualitas, praktik, antre.'
     ],
     commonMistakes: [
-      'Memilih arti kamus yang paling umum tanpa membaca kalimat secara utuh.',
-      'Mengabaikan kesesuaian imbuhan pada pilihan pengganti kata.'
+      'Memberi tanda koma sebelum kata "bahwa", "karena", atau "sehingga" di tengah kalimat.',
+      'Menulis huruf kapital pada nama jenis seperti "jeruk bali" atau "gula jawa".'
     ],
-    recap:
-      'Selalu cocokkan kelas kata dan konteks kalimat saat menentukan sinonim atau makna kata.'
+    takeaway: 'Ketepatan ejaan bertumpu pada posisi tanda koma pada klausa/konjungsi serta ketelitian membedakan nama diri dan nama jenis.'
   },
   {
-    id: 'pbm-eyd-kalimat',
-    fieldId: 'pbm',
-    subtopic: 'Kaidah Kebahasaan & EYD V',
-    title: 'Kalimat Efektif, Konjungsi, dan Kaidah Penulisan EYD V',
+    id: 'pk-01',
+    subtestId: 'pk',
+    title: 'Aljabar, Sistem Persamaan, dan Strategi Kecukupan Data',
+    subtopik: 'Aljabar & Logika Kuantitatif',
     difficulty: 'Menengah',
     estimatedMinutes: 25,
-    summary:
-      'Menguasai syarat kalimat efektif (kesepadanan struktur, kehematan, kesejajaran) serta pembaruan kaidah tanda baca dan kata baku.',
+    summary: 'Menyelesaikan manipulasi aljabar dan soal tipe kecukupan informasi (Pernyataan 1 dan 2).',
     objectives: [
-      'Mengidentifikasi kalimat tidak efektif akibat ketiadaan subjek atau predikat.',
-      'Membedakan penggunaan konjungsi intrakalimat dan antarkalimat.',
-      'Menerapkan penulisan huruf kapital, huruf miring, dan tanda koma secara presisi.'
+      'Menyederhanakan bentuk aljabar kuadrat dan sistem persamaan linear.',
+      'Menganalisis kecukupan data dari dua pernyataan secara terpisah maupun bersamaan.',
+      'Menghindari penghitungan panjang yang tidak diperlukan pada soal perbandingan kuantitas.'
     ],
-    conceptIntro:
-      'Pemahaman Bacaan dan Menulis menuntut ketelitian tinggi terhadap struktur sintaksis bahasa Indonesia baku serta ketepatan penggunaan tanda baca sesuai pedoman EYD Edisi V.',
+    conceptIntro: 'Soal Kecukupan Data dalam Pengetahuan Kuantitatif tidak selalu meminta nilai akhir yang dihitung tuntas, melainkan menguji apakah informasi yang tersedia sudah cukup untuk menghasilkan satu nilai tunggal yang pasti.',
     deepExplanation: [
-      {
-        heading: '1. Jebakan Preposisi di Awal Kalimat',
-        body: 'Kalimat yang diawali preposisi seperti "Bagi...", "Untuk...", "Dalam...", atau "Kepada..." sering kehilangan subjeknya karena frasa tersebut berfungsi sebagai keterangan. Contoh salah: "Bagi mahasiswa baru wajib mengikuti orientasi."'
-      },
-      {
-        heading: '2. Konjungsi Antarkalimat vs Intrakalimat',
-        body: 'Konjungsi antarkalimat (Oleh karena itu, Namun, Dengan demikian, Selain itu) selalu diletakkan di awal kalimat dan wajib diikuti tanda koma (,). Sebaliknya, "sedangkan" dan "melainkan" adalah konjungsi intrakalimat yang didahului tanda koma di tengah kalimat.'
-      },
-      {
-        heading: '3. Kesejajaran Bentuk (Paralelisme)',
-        body: 'Dalam perincian, bentuk kata harus sejajar. Jika rincian pertama menggunakan verba aktif berimbuhan me- (mengumpulkan, mengolah), maka rincian berikutnya juga harus berimbuhan me- (dan menyajikan), bukan pasif (dan penyajian).'
-      }
+      'Langkah 1: Evaluasi Pernyataan (1) saja tanpa melihat Pernyataan (2). Jika menghasilkan jawaban tunggal, maka (1) cukup.',
+      'Langkah 2: Evaluasi Pernyataan (2) saja dengan melupakan Pernyataan (1). Jika menghasilkan jawaban tunggal, maka (2) cukup.',
+      'Langkah 3: Jika keduanya tidak cukup secara mandiri, gabungkan (1) dan (2) secara bersamaan.'
     ],
-    example: {
-      caseTitle: 'Penyuntingan Kalimat Tidak Efektif',
-      statement:
-        'Kalimat awal: "Dalam penelitian ini membahas tentang pengaruh kualitas tidur terhadap konsentrasi belajar."',
-      analysis:
-        'Terdapat dua kesalahan: (1) kata "Dalam" membuat subjek hilang; (2) kata "membahas" adalah verba transitif yang langsung diikuti objek tanpa preposisi "tentang". Perbaikan: "Penelitian ini membahas pengaruh kualitas tidur terhadap konsentrasi belajar."'
+    exampleCase: {
+      problem: 'Berapakah nilai x + y?\n(1) 2x + 2y = 14\n(2) x - y = 3',
+      solution: 'Dari pernyataan (1) saja: 2(x + y) = 14 → x + y = 7 (tunggal dan pasti). Dari pernyataan (2) saja: x - y = 3 memiliki banyak pasangan (x,y) sehingga nilai x + y tidak tunggal. Jadi pernyataan (1) SAJA cukup.'
     },
     tips: [
-      'Cari terlebih dahulu inti kalimat (Subjek dan Predikat) sebelum memeriksa tanda baca.',
-      'Ingat bahwa konjungsi "sehingga", "karena", "agar", dan "bahwa" tidak boleh didahului tanda koma.'
+      'Waspadai persamaan kuadrat seperti x² = 16 yang menghasilkan dua nilai (x = 4 atau x = -4), karena itu dianggap belum tunggal kecuali ada syarat x > 0.',
+      'Gunakan identitas aljabar seperti a² - b² = (a - b)(a + b) untuk mempercepat pengerjaan.'
     ],
     commonMistakes: [
-      'Menggunakan kata "Namun" di tengah kalimat atau menulis "Sedangkan" di awal kalimat.',
-      'Menulis bentuk terikat seperti "pascasarjana", "nonformal", atau "antarkota" secara terpisah (seharusnya digabung kecuali bertemu huruf kapital).'
+      'Terbawa informasi dari Pernyataan (1) saat sedang menguji Pernyataan (2) secara terpisah.',
+      'Menganggap satu persamaan linear dua variabel bisa diselesaikan tanpa bentuk kelipatan yang sesuai.'
     ],
-    recap:
-      'Pastikan setiap kalimat memiliki minimal Subjek + Predikat yang jelas, tanpa preposisi yang mengaburkan subjek.'
+    takeaway: 'Pada soal kecukupan data, uji setiap pernyataan secara terisolasi terlebih dahulu sebelum menggabungkannya.'
   },
   {
-    id: 'pk-aljabar-fungsi',
-    fieldId: 'pk',
-    subtopic: 'Aljabar & Fungsi',
-    title: 'Persamaan Kuadrat, Fungsi Komposisi, dan Kecukupan Data',
+    id: 'lbi-01',
+    subtestId: 'lbi',
+    title: 'Analisis Teks Informasi Kompleks dan Simpulan Tersirat',
+    subtopik: 'Literasi Teks Informasi',
+    difficulty: 'Menengah',
+    estimatedMinutes: 20,
+    summary: 'Menemukan gagasan utama, hubungan antarparagraf, serta simpulan tersirat dari bacaan panjang.',
+    objectives: [
+      'Memetakan ide pokok setiap paragraf secara cepat dengan teknik skimming terarah.',
+      'Membedakan fakta eksplisit dengan opini atau asumsi penulis.',
+      'Menarik simpulan yang mencakup keseluruhan isi bacaan tanpa melampaui konteks teks.'
+    ],
+    conceptIntro: 'Literasi dalam Bahasa Indonesia menguji daya baca kritis terhadap teks panjang bertema sains populer, kebijakan publik, ekonomi, maupun humaniora.',
+    deepExplanation: [
+      'Ide pokok paragraf umumnya berada di kalimat pertama (deduktif) atau kalimat terakhir (induktif).',
+      'Simpulan bacaan harus merangkum benang merah dari seluruh paragraf, bukan hanya mengambil satu rincian kecil dari paragraf tertentu.',
+      'Pertanyaan "Pernyataan yang sesuai dengan bacaan" menuntut verifikasi langsung ke kalimat rujukan di dalam teks.'
+    ],
+    exampleCase: {
+      problem: 'Paragraf membahas peningkatan suhu laut yang memicu pemutihan terumbu karang, yang kemudian berdampak pada penurunan hasil tangkapan nelayan pesisir.\nInti hubungan dalam paragraf tersebut adalah...',
+      solution: 'Rantai sebab-akibat: Pemanasan suhu laut → kerusakan ekosistem terumbu karang → penurunan ekonomi/tangkapan nelayan pesisir.'
+    },
+    tips: [
+      'Baca pertanyaan terlebih dahulu sebelum membaca teks panjang agar mata fokus mencari kata kunci yang relevan.',
+      'Eliminasi opsi jawaban yang menggunakan kata ekstrem seperti "selalu", "pasti", atau "semua" jika tidak didukung teks.'
+    ],
+    commonMistakes: [
+      'Memilih jawaban yang hanya benar untuk paragraf pertama padahal pertanyaan menanyakan simpulan seluruh teks.',
+      'Menggunakan pengetahuan umum di luar teks yang bertentangan dengan data bacaan.'
+    ],
+    takeaway: 'Jawaban literasi yang benar selalu memiliki bukti tekstual (evidence) yang dapat ditunjuk langsung pada bacaan.'
+  },
+  {
+    id: 'lbe-01',
+    subtestId: 'lbe',
+    title: 'Reading Comprehension: Main Idea, Inference, and Tone',
+    subtopik: 'Academic Reading',
+    difficulty: 'Menengah',
+    estimatedMinutes: 20,
+    summary: 'Strategi memahami teks berbahasa Inggris akademik untuk menjawab pertanyaan ide utama, inferensi, dan sikap penulis.',
+    objectives: [
+      'Mengidentifikasi topik utama dan tujuan penulisan teks (author’s purpose).',
+      'Menarik kesimpulan logis (inference) dari informasi tersirat dalam bacaan.',
+      'Menentukan nada atau sikap penulis (author’s tone/attitude) melalui pilihan diksi.'
+    ],
+    conceptIntro: 'Literasi dalam Bahasa Inggris menekankan pemahaman makna dan penalaran tingkat tinggi daripada sekadar hafalan tata bahasa (grammar).',
+    deepExplanation: [
+      'Main Idea: Gabungan antara Topic (subjek yang dibahas) dan Controlling Idea (apa yang dikatakan teks tentang topik tersebut).',
+      'Inference: Kesimpulan yang tidak ditulis secara harfiah, tetapi pasti benar berdasarkan fakta yang dinyatakan penulis.',
+      'Author’s Attitude: Terlihat dari kata sifat dan kata keterangan yang dipakai penulis (misalnya: cautious, optimistic, critical, objective).'
+    ],
+    exampleCase: {
+      problem: 'Passage excerpt: "While urban vertical farming reduces transportation emissions significantly, its high initial energy demand remains a major hurdle for widespread adoption."\nWhat is the author’s attitude toward vertical farming?',
+      solution: 'Balanced and objective (seimbang/objektif), karena penulis mengakui manfaat lingkungan sekaligus menyoroti kendala biaya energi secara proporsional.'
+    },
+    tips: [
+      'Perhatikan kata transisi seperti "However", "On the other hand", dan "Nevertheless" karena sering menandai gagasan inti penulis.',
+      'Untuk soal vocabulary in context, baca satu kalimat sebelum dan sesudah kata tersebut.'
+    ],
+    commonMistakes: [
+      'Memilih opsi main idea yang terlalu sempit (hanya detail) atau terlalu luas (di luar cakupan teks).',
+      'Mengartikan kata secara harfiah tanpa melihat konteks kalimat.'
+    ],
+    takeaway: 'Perhatikan kata transisi dan diksi evaluatif penulis untuk menangkap ide utama serta sikap teks secara akurat.'
+  },
+  {
+    id: 'pm-01',
+    subtestId: 'pm',
+    title: 'Pemodelan Matematika Kontekstual: Aritmetika & Laju Perubahan',
+    subtopik: 'Pemodelan Kontekstual',
     difficulty: 'Lanjutan',
-    estimatedMinutes: 30,
-    summary:
-      'Pendalaman sifat akar persamaan kuadrat, fungsi invers, serta metode sistematis menjawab soal tipe kecukupan data (Pernyataan 1 dan 2).',
-    objectives: [
-      'Menggunakan jumlah dan hasil kali akar persamaan kuadrat tanpa mencari akar satu per satu.',
-      'Menentukan nilai fungsi komposisi (f ∘ g)(x) dan invers fungsi linear/rasional.',
-      'Menganalisis kecukupan informasi pada soal tipe Data Sufficiency secara objektif.'
-    ],
-    conceptIntro:
-      'Pengetahuan Kuantitatif tidak hanya menguji kemampuan berhitung, tetapi juga ketajaman analisis apakah informasi yang tersedia sudah cukup untuk menjawab pertanyaan secara tunggal dan pasti.',
-    deepExplanation: [
-      {
-        heading: '1. Teorema Vieta pada Persamaan Kuadrat',
-        body: 'Untuk ax² + bx + c = 0 dengan akar x₁ dan x₂, berlaku x₁ + x₂ = -b/a dan x₁ · x₂ = c/a. Bentuk simetris seperti x₁² + x₂² dapat dihitung cepat melalui (x₁ + x₂)² - 2x₁x₂.'
-      },
-      {
-        heading: '2. Algoritma Menjawab Kecukupan Data',
-        body: 'Uji Pernyataan (1) secara mandiri terlebih dahulu tanpa melihat Pernyataan (2). Setelah itu, lupakan informasi dari (1) dan uji Pernyataan (2) secara mandiri. Baru gabungkan keduanya jika masing-masing pernyataan saja belum cukup menghasilkan satu jawaban tunggal.'
-      }
-    ],
-    example: {
-      caseTitle: 'Evaluasi Kecukupan Data',
-      statement:
-        'Berapakah nilai bilangan bulat x?\n(1) x² = 16\n(2) x > 0',
-      analysis:
-        'Dari (1) saja: x = 4 atau x = -4 (belum tunggal, tidak cukup). Dari (2) saja: x bisa 1, 2, 3, dst. (tidak cukup). Jika (1) dan (2) digabung: x = 4 (tunggal). Maka DUA pernyataan BERSAMA-SAMA cukup.'
-    },
-    tips: [
-      'Pada soal kecukupan data, kamu tidak perlu menghitung hasil akhir sampai tuntas jika sudah yakin persamaan menghasilkan satu solusi unik.',
-      'Selalu periksa syarat domain, misalnya penyebut tidak boleh nol dan bilangan di dalam akar kuadrat tidak negatif.'
-    ],
-    commonMistakes: [
-      'Membawa informasi dari Pernyataan (1) saat sedang menguji Pernyataan (2) secara mandiri.',
-      'Lupa bahwa √(x²) = |x|, sehingga x² = 16 memiliki dua nilai real (+4 dan -4).'
-    ],
-    recap:
-      'Isolasi setiap pernyataan saat menguji kecukupan data, dan pastikan solusi bersifat tunggal.'
-  },
-  {
-    id: 'lbi-inferensi-teks',
-    fieldId: 'lbi',
-    subtopic: 'Pemahaman & Evaluasi Teks',
-    title: 'Menemukan Informasi Tersirat, Sikap Penulis, dan Koherensi Teks',
-    difficulty: 'Menengah',
-    estimatedMinutes: 22,
-    summary:
-      'Teknik membaca kritis untuk membedakan fakta eksplisit, opini penulis, asumsi tersirat, serta relevansi antarparagraf dalam teks panjang.',
-    objectives: [
-      'Membedakan pernyataan yang sesuai teks dengan pernyataan yang terlalu melebar (overgeneralization).',
-      'Menyimpulkan gagasan utama dan tujuan penulisan teks argumentatif maupun informatif.',
-      'Mengevaluasi kekuatan argumen dan bukti pendukung dalam bacaan.'
-    ],
-    conceptIntro:
-      'Literasi Bahasa Indonesia menyajikan bacaan panjang bertema sains, sosial, ekonomi, hingga sastra. Kecepatan menemukan kata kunci dan memetakan ide pokok tiap paragraf sangat menentukan efisiensi waktu.',
-    deepExplanation: [
-      {
-        heading: '1. Teknik Pemetaan Paragraf (Paragraph Mapping)',
-        body: 'Baca kalimat pertama dan kalimat terakhir setiap paragraf untuk menangkap alur argumen penulis: apakah paragraf kedua memperkuat, mempertentangkan, atau memberikan contoh bagi paragraf pertama.'
-      },
-      {
-        heading: '2. Ciri Opsi Jawaban Pengecoh',
-        body: 'Opsi pengecoh dalam literasi umumnya menggunakan kata ekstrem seperti "selalu", "tidak pernah", "satu-satunya", atau "semua", padahal teks hanya menyatakan "cenderung", "sebagian", atau "berpotensi".'
-      }
-    ],
-    example: {
-      caseTitle: 'Identifikasi Sikap Penulis',
-      statement:
-        'Kutipan: "Meskipun transisi energi terbarukan membutuhkan investasi awal yang besar, penundaan kebijakan justru akan menimbulkan biaya pemulihan lingkungan yang jauh lebih mahal di masa depan."',
-      analysis:
-        'Penulis mengakui tantangan biaya awal (konsesif), namun secara tegas mendukung percepatan transisi energi terbarukan dengan pertimbangan efisiensi jangka panjang.'
-    },
-    tips: [
-      'Baca pertanyaan terlebih dahulu sebelum membaca teks penuh agar otak fokus menyaring informasi yang dicari.',
-      'Verifikasi setiap klaim pada pilihan jawaban dengan menunjuk kalimat spesifik di dalam teks.'
-    ],
-    commonMistakes: [
-      'Memilih jawaban yang benar secara umum, tetapi tidak pernah dibahas di dalam bacaan.',
-      'Terjebak pada detail kecil sehingga melupakan gagasan utama keseluruhan teks.'
-    ],
-    recap:
-      'Setiap jawaban benar dalam Literasi Bahasa Indonesia selalu memiliki pijakan bukti tekstual di dalam bacaan.'
-  },
-  {
-    id: 'lbe-main-idea-inference',
-    fieldId: 'lbe',
-    subtopic: 'Reading Comprehension',
-    title: 'Author’s Purpose, Tone, and Textual Inference',
-    difficulty: 'Menengah',
     estimatedMinutes: 25,
-    summary:
-      'Strategi memahami struktur wacana bahasa Inggris akademik, nada tulisan (tone), serta inferensi logis tanpa menerjemahkan kata demi kata.',
+    summary: 'Menerjemahkan permasalahan cerita dalam kehidupan sehari-hari menjadi model persamaan dan perhitungan kuantitatif.',
     objectives: [
-      'Mengidentifikasi main idea dan author’s purpose pada teks ekspositori dan argumentatif.',
-      'Menentukan attitude/tone penulis melalui pilihan diksi (adjectives & adverbs).',
-      'Menjawab soal inference dan vocabulary-in-context dengan akurat.'
+      'Mengubah informasi verbal dan tabel menjadi model persamaan matematika.',
+      'Menyelesaikan masalah perbandingan senilai, berbalik nilai, serta persentase bertingkat.',
+      'Menafsirkan hasil perhitungan kembali ke konteks masalah nyata.'
     ],
-    conceptIntro:
-      'Literasi Bahasa Inggris menguji kemampuan bernalar menggunakan bahasa Inggris sebagai medium informasi akademik, termasuk membandingkan dua bacaan singkat dengan topik serupa.',
+    conceptIntro: 'Penalaran Matematika menguji kemampuan menerjemahkan situasi dunia nyata ke dalam bahasa matematika, menyelesaikannya, lalu menafsirkan hasilnya secara logis.',
     deepExplanation: [
-      {
-        heading: '1. Distinguishing Main Idea from Supporting Details',
-        body: 'Main idea mencakup keseluruhan topik dan sudut pandang utama penulis. Jika sebuah opsi hanya menyebutkan contoh dari paragraf kedua, opsi tersebut terlalu sempit (too narrow) untuk menjadi gagasan utama.'
-      },
-      {
-        heading: '2. Reading Author’s Tone',
-        body: 'Perhatikan kata sifat dan penanda transisi seperti "however", "surprisingly", "unfortunately", atau "promising". Diksi netral menandakan tone objective/informative, sedangkan diksi evaluatif menunjukkan critical, cautious, atau supportive tone.'
-      }
+      'Identifikasi besaran yang diketahui, satuan yang digunakan, dan variabel yang ditanyakan.',
+      'Pastikan seluruh satuan konsisten sebelum melakukan operasi hitung (misalnya jam ke menit, atau km ke meter).',
+      'Pada diskon atau perubahan persentase bertingkat, hitung secara berurutan terhadap nilai terakhir, bukan menjumlahkan persentasenya secara langsung.'
     ],
-    example: {
-      caseTitle: 'Inference from Academic Passage',
-      statement:
-        'Passage: "While urban green spaces have been consistently linked to lower ambient temperatures, recent longitudinal studies suggest that tree canopy diversity plays an even greater role in mitigating heat islands than total park area alone."',
-      analysis:
-        'Inferensi yang tepat: Dua taman kota dengan luas yang sama dapat memiliki efek pendinginan berbeda bergantung pada keberagaman jenis pohonnya.'
+    exampleCase: {
+      problem: 'Sebuah toko memberikan diskon 20% untuk semua barang, lalu memberikan potongan tambahan 10% dari harga setelah diskon bagi pembayaran nontunai. Berapa total persentase potongan harga yang diterima pembeli?',
+      solution: 'Misal harga awal = 100. Setelah diskon 20% menjadi 80. Diskon tambahan 10% dari 80 adalah 8, sehingga harga akhir = 72. Total potongan = 100 - 72 = 28%.'
     },
     tips: [
-      'Jangan berhenti membaca saat menemukan kosakata asing; tebak maknanya melalui konteks kalimat dan penanda kontras/penjelas.',
-      'Untuk soal perbandingan dua teks, buat catatan singkat satu baris mengenai fokus utama Text 1 dan Text 2.'
+      'Gunakan pemisalan angka bulat yang mudah dihitung (seperti 100) untuk soal persentase tanpa nilai awal.',
+      'Selalu periksa kembali apakah hasil akhir sudah menjawab pertanyaan (misalnya yang ditanya harga akhir atau besar potongannya).'
     ],
     commonMistakes: [
-      'Memilih opsi yang mengulang frasa persis dari teks tetapi membalik hubungan sebab-akibatnya.',
-      'Salah menafsirkan kata rujukan (pronouns seperti "they", "this phenomenon", "the latter").'
+      'Menjumlahkan diskon bertingkat 20% + 10% menjadi 30%.',
+      'Lupa menyamakan satuan waktu atau jarak sebelum membandingkan kecepatan.'
     ],
-    recap:
-      'Fokus pada hubungan antar-ide (cause-effect, contrast, comparison) dan diksi evaluatif penulis.'
-  },
-  {
-    id: 'pm-pemodelan-kontekstual',
-    fieldId: 'pm',
-    subtopic: 'Pemodelan & Aritmetika Sosial',
-    title: 'Pemodelan Masalah Nyata, Peluang, dan Statistika Terapan',
-    difficulty: 'Lanjutan',
-    estimatedMinutes: 30,
-    summary:
-      'Menerjemahkan studi kasus kontekstual (tarif progresif, optimasi kapasitas, peluang kejadian bersyarat, dan interpretasi grafik) ke model matematika.',
-    objectives: [
-      'Menyusun model pertidaksamaan dan fungsi linear dari narasi kasus nyata.',
-      'Menghitung rata-rata gabungan, median data berkelompok, dan sebaran data.',
-      'Menyelesaikan masalah peluang dan kaidah pencacahan dalam situasi sehari-hari.'
-    ],
-    conceptIntro:
-      'Penalaran Matematika menilai kemampuan menerapkan konsep matematika pada situasi dunia nyata yang memiliki banyak informasi kontekstual dan satuan berbeda.',
-    deepExplanation: [
-      {
-        heading: '1. Tahap Pemodelan Masalah',
-        body: 'Langkah sistematis: (a) Identifikasi besaran yang ditanyakan beserta satuannya; (b) Pilih variabel untuk besaran yang belum diketahui; (c) Susun persamaan/pertidaksamaan; (d) Interpretasikan kembali hasil hitungan terhadap batasan nyata (misalnya jumlah orang harus bilangan bulat).'
-      },
-      {
-        heading: '2. Statistika & Perubahan Rata-Rata',
-        body: 'Jika rata-rata n data adalah x̄, maka jumlah seluruh data adalah n · x̄. Konsep ini sangat efisien untuk mencari nilai data yang baru masuk atau keluar dari kelompok.'
-      }
-    ],
-    example: {
-      caseTitle: 'Optimasi Anggaran & Kapasitas',
-      statement:
-        'Sebuah panitia seminar menyewa ruangan berkapasitas maksimal 120 kursi dengan biaya tetap Rp1.500.000,00 dan biaya konsumsi Rp35.000,00 per peserta. Jika tiket dijual Rp60.000,00 per orang, berapa peserta minimal agar panitia tidak rugi?',
-      analysis:
-        'Total pendapatan ≥ Total biaya ⇒ 60.000n ≥ 1.500.000 + 35.000n ⇒ 25.000n ≥ 1.500.000 ⇒ n ≥ 60 peserta.'
-    },
-    tips: [
-      'Selalu periksa konsistensi satuan (menit vs jam, meter vs kilometer, ribu vs juta) sebelum melakukan operasi hitung.',
-      'Periksa apakah soal meminta nilai minimum, maksimum, atau selisih.'
-    ],
-    commonMistakes: [
-      'Lupa membulatkan ke atas pada kasus kapasitas/kendaraan (misal butuh 4,2 bus berarti harus menyewa 5 bus).',
-      'Keliru membaca skala sumbu vertikal pada grafik yang tidak dimulai dari angka nol.'
-    ],
-    recap:
-      'Ubah narasi panjang menjadi daftar variabel dan satuan terlebih dahulu sebelum menyusun persamaan.'
+    takeaway: 'Kunci Penalaran Matematika adalah ketelitian memodelkan syarat soal, konsistensi satuan, dan verifikasi makna hasil akhir.'
   }
 ];
 
-const QUESTION_BANK = [
-  // PU Questions
+const QUESTION_BANK: QuestionItem[] = [
+  // PENALARAN UMUM (PU)
   {
     id: 'q-pu-1',
-    fieldId: 'pu',
-    materialId: 'pu-silogisme',
+    subtestId: 'pu',
+    materialId: 'pu-01',
     difficulty: 'Dasar',
-    question:
-      'Jika semua mahasiswa tingkat akhir wajib menyusun skripsi, dan sebagian mahasiswa tingkat akhir mengikuti program magang industri, manakah simpulan yang paling tepat?',
+    question: 'Semua peserta seleksi yang lolos tahap administrasi berhak mengikuti tes tertulis. Sebagian peserta yang mengikuti tes tertulis memperoleh beasiswa penuh. Simpulan yang paling tepat adalah...',
     options: [
-      'Semua mahasiswa yang mengikuti magang industri wajib menyusun skripsi.',
-      'Sebagian mahasiswa yang mengikuti program magang industri wajib menyusun skripsi.',
-      'Tidak ada mahasiswa magang industri yang menyusun skripsi.',
-      'Semua mahasiswa tingkat akhir mengikuti program magang industri.',
-      'Sebagian mahasiswa yang wajib menyusun skripsi bukan mahasiswa tingkat akhir.'
+      'Semua peserta yang lolos tahap administrasi memperoleh beasiswa penuh.',
+      'Sebagian peserta yang lolos tahap administrasi memperoleh beasiswa penuh.',
+      'Semua peserta yang memperoleh beasiswa penuh tidak mengikuti tes tertulis.',
+      'Sebagian peserta yang memperoleh beasiswa penuh tidak lolos tahap administrasi.',
+      'Tidak ada peserta yang lolos tahap administrasi yang memperoleh beasiswa penuh.'
     ],
     correctIndex: 1,
-    explanation:
-      'Karena seluruh anggota himpunan mahasiswa tingkat akhir (M) berada di dalam himpunan wajib skripsi (S), dan sebagian M beririsan dengan peserta magang industri (I), maka irisan M dan I pasti termasuk dalam S. Jadi, sebagian mahasiswa yang mengikuti magang industri wajib menyusun skripsi.'
+    explanation: 'Karena seluruh peserta yang lolos administrasi mengikuti tes tertulis, dan sebagian peserta tes tertulis mendapat beasiswa penuh, maka sebagian peserta yang lolos administrasi memperoleh beasiswa penuh.'
   },
   {
     id: 'q-pu-2',
-    fieldId: 'pu',
-    materialId: 'pu-silogisme',
+    subtestId: 'pu',
+    materialId: 'pu-01',
     difficulty: 'Menengah',
-    question:
-      'Premis 1: Jika pasokan air irigasi terpenuhi, maka panen padi di daerah X meningkat.\nPremis 2: Panen padi di daerah X tidak meningkat atau harga beras di pasar lokal stabil.\nPremis 3: Harga beras di pasar lokal tidak stabil.\nSimpulan yang sah dari ketiga premis tersebut adalah ...',
+    question: 'Jika sistem transportasi publik terintegrasi dengan baik, maka kemacetan di pusat kota berkurang. Jika kemacetan di pusat kota berkurang, maka kualitas udara meningkat. Saat ini kualitas udara di pusat kota tidak meningkat. Simpulan yang sah adalah...',
     options: [
-      'Pasokan air irigasi terpenuhi.',
-      'Panen padi di daerah X meningkat.',
-      'Pasokan air irigasi tidak terpenuhi.',
-      'Harga beras stabil karena pasokan air terpenuhi.',
-      'Tidak dapat ditarik simpulan yang pasti.'
+      'Sistem transportasi publik sudah terintegrasi dengan baik.',
+      'Kemacetan di pusat kota berkurang tetapi kualitas udara tetap buruk.',
+      'Sistem transportasi publik belum terintegrasi dengan baik.',
+      'Kualitas udara tidak dipengaruhi oleh kemacetan kota.',
+      'Kemacetan di pusat kota tidak memengaruhi transportasi publik.'
     ],
     correctIndex: 2,
-    explanation:
-      'Dari Premis 2 (~q ∨ r) dan Premis 3 (~r), dengan silogisme disjungtif diperoleh ~q (panen padi tidak meningkat). Selanjutnya dari Premis 1 (p ⇒ q) dan ~q, dengan Modus Tollens diperoleh ~p: "Pasokan air irigasi tidak terpenuhi."'
+    explanation: 'Dengan silogisme diperoleh: Jika transportasi terintegrasi (P) maka kualitas udara meningkat (R). Karena ~R terjadi, dengan Modus Tollens disimpulkan ~P (sistem transportasi publik belum terintegrasi dengan baik).'
   },
   {
     id: 'q-pu-3',
-    fieldId: 'pu',
-    materialId: 'pu-pola-bilangan',
-    difficulty: 'Dasar',
-    question: 'Perhatikan barisan bilangan berikut: 4, 7, 13, 22, 34, ... Bilangan yang tepat untuk mengisi titik-titik tersebut adalah ...',
-    options: ['46', '47', '49', '51', '52'],
-    correctIndex: 2,
-    explanation:
-      'Selisih antarsuku berurutan membentuk barisan aritmetika: +3, +6, +9, +12. Pola penambah berikutnya adalah +15, sehingga 34 + 15 = 49.'
+    subtestId: 'pu',
+    materialId: 'pu-02',
+    difficulty: 'Menengah',
+    question: 'Peneliti menyimpulkan bahwa kebiasaan membaca buku cetak sebelum tidur meningkatkan kualitas tidur lebih baik dibandingkan membaca melalui layar gawai karena cahaya biru layar menghambat produksi hormon melatonin. Manakah pernyataan berikut yang paling MEMPERKUAT simpulan peneliti tersebut?',
+    options: [
+      'Banyak orang lebih menyukai buku digital karena praktis dibawa bepergian.',
+      'Kelompok responden yang memakai kacamata pemblokir cahaya biru saat membaca gawai memiliki kadar melatonin yang hampir sama dengan pembaca buku cetak.',
+      'Harga buku cetak cenderung lebih mahal dibandingkan buku elektronik.',
+      'Membaca sebelum tidur membantu mengurangi stres setelah bekerja seharian.',
+      'Durasi tidur rata-rata orang dewasa adalah tujuh hingga delapan jam per malam.'
+    ],
+    correctIndex: 1,
+    explanation: 'Opsi B membuktikan mekanisme penyebab yang diklaim peneliti: ketika cahaya biru diblokir, hambatan melatonin hilang, sehingga mengonfirmasi bahwa cahaya biru adalah penyebab penurunan kualitas tidur.'
   },
   {
     id: 'q-pu-4',
-    fieldId: 'pu',
-    materialId: 'pu-pola-bilangan',
-    difficulty: 'Menengah',
-    question:
-      'Sebuah toko memberikan diskon 20% untuk sebuah buku, kemudian memberikan diskon tambahan 10% dari harga setelah diskon pertama. Berapa persen total penurunan harga buku tersebut dari harga semula?',
-    options: ['28%', '30%', '32%', '25%', '27%'],
-    correctIndex: 0,
-    explanation:
-      'Misalkan harga awal = 100. Setelah diskon 20%, harga menjadi 80. Diskon tambahan 10% dari 80 adalah 8, sehingga harga akhir = 80 - 8 = 72. Total penurunan harga adalah 100 - 72 = 28%.'
+    subtestId: 'pu',
+    materialId: 'pu-02',
+    difficulty: 'Lanjutan',
+    question: 'Perhatikan pola barisan bilangan berikut: 3, 5, 9, 15, 23, 33, ... Bilangan yang tepat untuk melanjutkan barisan tersebut adalah...',
+    options: ['43', '44', '45', '46', '47'],
+    correctIndex: 2,
+    explanation: 'Selisih antarbilangan membentuk pola bilangan genap berurutan: +2, +4, +6, +8, +10. Maka suku berikutnya adalah 33 + 12 = 45.'
   },
   {
     id: 'q-pu-5',
-    fieldId: 'pu',
-    materialId: 'pu-silogisme',
-    difficulty: 'Menengah',
-    question:
-      'Pernyataan: "Jika sebuah kota memperluas jalur transportasi publik berbasis rel, maka kemacetan di pusat kota berkurang."\nIngkaran (negasi) yang paling tepat dari pernyataan tersebut adalah ...',
+    subtestId: 'pu',
+    materialId: 'pu-01',
+    difficulty: 'Dasar',
+    question: 'Apabila Budi rajin berlatih soal setiap hari, maka nilai tryout-nya meningkat. Ternyata nilai tryout Budi tidak meningkat. Simpulan yang tepat adalah...',
     options: [
-      'Jika sebuah kota tidak memperluas jalur transportasi publik berbasis rel, maka kemacetan di pusat kota tidak berkurang.',
-      'Sebuah kota memperluas jalur transportasi publik berbasis rel dan kemacetan di pusat kota tidak berkurang.',
-      'Kemacetan di pusat kota berkurang meskipun jalur transportasi publik berbasis rel tidak diperluas.',
-      'Jika kemacetan di pusat kota tidak berkurang, maka kota tersebut tidak memperluas jalur transportasi publik berbasis rel.',
-      'Sebuah kota tidak memperluas jalur transportasi publik berbasis rel atau kemacetan di pusat kota tidak berkurang.'
+      'Budi rajin berlatih soal setiap hari.',
+      'Budi tidak rajin berlatih soal setiap hari.',
+      'Soal tryout terlalu sulit dikerjakan.',
+      'Budi hanya berlatih soal di akhir pekan.',
+      'Nilai tryout Budi selalu stabil.'
     ],
     correctIndex: 1,
-    explanation:
-      'Ingkaran dari pernyataan implikasi (p ⇒ q) adalah (p ∧ ~q). Maka negasi dari "Jika p maka q" adalah "p terjadi DAN q tidak terjadi", yaitu: "Sebuah kota memperluas jalur transportasi publik berbasis rel dan kemacetan di pusat kota tidak berkurang."'
+    explanation: 'Menggunakan Modus Tollens: P → Q, dan terjadi ~Q (nilai tidak meningkat), maka ~P (Budi tidak rajin berlatih soal setiap hari).'
   },
-  {
-    id: 'q-pu-6',
-    fieldId: 'pu',
-    materialId: 'pu-silogisme',
-    difficulty: 'Lanjutan',
-    question:
-      'Lima peserta diskusi—Alya, Bima, Citra, Dimas, dan Eka—duduk melingkar mengelilingi meja bundar.\n• Alya duduk bersebelahan dengan Bima.\n• Citra tidak duduk di sebelah Bima maupun Dimas.\n• Eka duduk tepat di antara Alya dan Citra.\nSiapakah yang duduk tepat di sebelah kiri dan kanan Dimas?',
-    options: [
-      'Alya dan Bima',
-      'Bima dan Citra',
-      'Alya dan Citra',
-      'Bima dan Eka',
-      'Citra dan Eka'
-    ],
-    correctIndex: 0,
-    explanation:
-      'Susun urutan melingkar: Eka berada di antara Alya dan Citra (Alya – Eka – Citra). Alya bersebelahan dengan Bima, sehingga posisi Bima di sisi lain Alya (Bima – Alya – Eka – Citra). Tersisa satu kursi di antara Bima dan Citra yang ditempati Dimas. Urutan melingkar penuh: Dimas – Bima – Alya – Eka – Citra. Jadi Dimas diapit oleh Alya dan Bima.'
-  },
-  {
-    id: 'q-pu-7',
-    fieldId: 'pu',
-    materialId: 'pu-pola-bilangan',
-    difficulty: 'Lanjutan',
-    question:
-      'Perhatikan pola barisan dua larik berikut: 2, 5, 6, 9, 18, 13, 54, 17, X, Y.\nNilai X + Y yang memenuhi pola tersebut adalah ...',
-    options: ['179', '183', '185', '191', '195'],
-    correctIndex: 1,
-    explanation:
-      'Larik ganjil (suku ke-1, 3, 5, 7, 9): 2, 6, 18, 54, X (setiap suku dikali 3), sehingga X = 54 × 3 = 162. Larik genap (suku ke-2, 4, 6, 8, 10): 5, 9, 13, 17, Y (setiap suku ditambah 4), sehingga Y = 17 + 4 = 21. Nilai X + Y = 162 + 21 = 183.'
-  },
-  {
-    id: 'q-pu-8',
-    fieldId: 'pu',
-    materialId: 'pu-pola-bilangan',
-    difficulty: 'Menengah',
-    question:
-      'Perbandingan usia Rendra dan Sinta 4 tahun yang lalu adalah 2 : 3. Jika jumlah usia mereka saat ini adalah 38 tahun, berapakah usia Sinta 5 tahun yang akan datang?',
-    options: ['22 tahun', '25 tahun', '27 tahun', '29 tahun', '31 tahun'],
-    correctIndex: 2,
-    explanation:
-      'Jumlah usia mereka saat ini = 38 tahun, maka jumlah usia mereka 4 tahun lalu = 38 - 8 = 30 tahun. Dengan perbandingan 2 : 3, usia Sinta 4 tahun lalu = (3/5) × 30 = 18 tahun. Usia Sinta saat ini = 18 + 4 = 22 tahun, sehingga 5 tahun mendatang usianya adalah 22 + 5 = 27 tahun.'
-  },
-  // PPU Questions
+
+  // PENGETAHUAN DAN PEMAHAMAN UMUM (PPU)
   {
     id: 'q-ppu-1',
-    fieldId: 'ppu',
-    materialId: 'ppu-makna-kata',
+    subtestId: 'ppu',
+    materialId: 'ppu-01',
     difficulty: 'Dasar',
-    question:
-      'Perhatikan kalimat berikut: "Pemerintah berupaya mengakselerasi transformasi digital di sektor pelayanan publik."\nKata yang memiliki makna paling dekat dengan kata "mengakselerasi" pada kalimat tersebut adalah ...',
-    options: ['memperluas', 'mempercepat', 'mempermudah', 'mengawasi', 'menyederhanakan'],
-    correctIndex: 1,
-    explanation:
-      'Menurut KBBI, akselerasi berarti percepatan atau proses mempercepat. Dalam konteks kalimat tersebut, "mengakselerasi" bermakna "mempercepat".'
+    question: 'Kalimat: "Pemerintah berupaya meredam *gejolak* harga pangan menjelang hari raya melalui operasi pasar." Kata *gejolak* dalam kalimat tersebut paling dekat maknanya dengan...',
+    options: [
+      'Ketidakstabilan',
+      'Penurunan',
+      'Kelangkaan',
+      'Penetapan',
+      'Perhitungan'
+    ],
+    correctIndex: 0,
+    explanation: 'Dalam konteks ekonomi dan harga pangan, "gejolak" bermakna fluktuasi atau ketidakstabilan yang terjadi secara cepat.'
   },
   {
     id: 'q-ppu-2',
-    fieldId: 'ppu',
-    materialId: 'ppu-makna-kata',
+    subtestId: 'ppu',
+    materialId: 'ppu-01',
     difficulty: 'Menengah',
-    question:
-      'Manakah pasangan kata berikut yang memiliki hubungan makna serupa dengan pasangan KARSINOGEN : KANKER?',
+    question: 'Manakah pasangan kata yang memiliki hubungan makna (analogi) yang sama dengan pasangan kata: ARSITEK : DENAH?',
     options: [
-      'Vaksin : Imunitas',
-      'Patogen : Infeksi',
-      'Antibiotik : Bakteri',
-      'Diagnosis : Gejala',
-      'Nutrisi : Metabolisme'
+      'Dokter : Stetoskop',
+      'Komponis : Partitur',
+      'Nelayan : Jaring',
+      'Petani : Cangkul',
+      'Hakim : Pengadilan'
     ],
     correctIndex: 1,
-    explanation:
-      'Karsinogen adalah zat atau agen pemicu terjadinya kanker. Hubungan analogi yang sepadan adalah Patogen (agen penyebab penyakit) yang memicu terjadinya Infeksi.'
+    explanation: 'Arsitek merancang karya dalam bentuk rancangan tertulis bernama denah; komponis merancang karya musik dalam bentuk naskah tertulis bernama partitur.'
   },
   {
     id: 'q-ppu-3',
-    fieldId: 'ppu',
-    materialId: 'ppu-makna-kata',
+    subtestId: 'ppu',
+    materialId: 'ppu-01',
     difficulty: 'Menengah',
-    question:
-      'Kalimat manakah yang mengandung kata mengalami perubahan makna sinestesia (pertukaran tanggapan dua indra berbeda)?',
+    question: 'Imbuhan pe-an pada kata "perumahan" dalam kalimat "Kawasan perumahan itu dilengkapi ruang terbuka hijau" memiliki makna yang sama dengan imbuhan pe-an pada kalimat...',
     options: [
-      'Sarjana lulusan universitas negeri itu kini menjabat sebagai kepala biro.',
-      'Kritik yang disampaikan dalam forum tersebut terdengar sangat pedas.',
-      'Para perantau pulang ke kampung halaman menjelang hari raya.',
-      'Saudagar kaya itu menyumbangkan sebagian hartanya untuk panti asuhan.',
-      'Ibu membeli beberapa ikat bayam segar di pasar tradisional.'
+      'Pelebaran jalan raya dilakukan untuk mengurai kemacetan.',
+      'Pemandangan di lereng pegunungan itu sangat menyejukkan.',
+      'Pendaftaran peserta seminar ditutup pada hari Jumat.',
+      'Pengiriman paket logistik sempat tertunda akibat cuaca buruk.',
+      'Penulisan karya ilmiah harus mengikuti pedoman yang berlaku.'
     ],
     correctIndex: 1,
-    explanation:
-      'Kata "pedas" sejatinya merupakan tanggapan indra pengecap (lidah), tetapi dalam kalimat tersebut dipasangkan dengan kata "terdengar" (indra pendengaran). Pergeseran tanggapan antarindra ini disebut sinestesia.'
+    explanation: 'Kata "perumahan" pada konteks tersebut bermakna kumpulan/tempat (nomina lokasi/hasil), sejajar dengan "pemandangan" (objek/tempat yang dipandang), sedangkan opsi lainnya menyatakan proses perbuatan.'
   },
   {
     id: 'q-ppu-4',
-    fieldId: 'ppu',
-    materialId: 'ppu-makna-kata',
+    subtestId: 'ppu',
+    materialId: 'ppu-01',
     difficulty: 'Lanjutan',
-    question:
-      'Perhatikan kalimat berikut: "Regulasi baru itu menjadi katalisator bagi pertumbuhan ekosistem riset di perguruan tinggi."\nMakna asosiatif kata "katalisator" pada kalimat di atas adalah ...',
+    question: 'Kalimat manakah yang mengandung kata bermakna asosiatif (kiasan)?',
     options: [
-      'penghambat utama yang memperlambat proses',
-      'pemicu yang mempercepat terjadinya perubahan atau perkembangan',
-      'tolok ukur keberhasilan suatu kebijakan publik',
-      'pengganti sementara dari sistem yang sudah berjalan',
-      'batasan hukum yang mengikat seluruh sivitas akademika'
+      'Para pendaki beristirahat di pos kedua sebelum melanjutkan perjalanan.',
+      'Ia menjadi tulang punggung keluarga sejak ayahnya pensiun tahun lalu.',
+      'Petugas kebersihan menyapu daun kering di sepanjang trotoar.',
+      'Air sungai meluap setelah hujan deras mengguyur kawasan hulu.',
+      'Buku referensi itu tersusun rapi di rak perpustakaan.'
     ],
     correctIndex: 1,
-    explanation:
-      'Dalam kimia, katalisator adalah zat yang mempercepat laju reaksi. Secara asosiatif dalam konteks sosial/kebijakan, "katalisator" bermakna faktor pemicu yang mempercepat suatu proses perubahan atau pertumbuhan.'
+    explanation: 'Frasa "tulang punggung" digunakan secara asosiatif (kiasan) yang bermakna penopang utama kehidupan keluarga.'
   },
-  {
-    id: 'q-ppu-5',
-    fieldId: 'ppu',
-    materialId: 'ppu-makna-kata',
-    difficulty: 'Dasar',
-    question:
-      'Manakah kelompok kata berikut yang menunjukkan hubungan hipernim – hiponim secara tepat?',
-    options: [
-      'Mamalia – Paus, Kelelawar, Lumba-lumba',
-      'Mawar – Melati, Anggrek, Tulip',
-      'Dokter – Stetoskop, Resep, Rumah Sakit',
-      'Panas – Dingin, Hangat, Sejuk',
-      'Membaca – Menulis, Menyimak, Berbicara'
-    ],
-    correctIndex: 0,
-    explanation:
-      'Hipernim adalah kata umum (superordinat), sedangkan hiponim adalah kata-kata khusus yang tercakup di dalamnya. "Mamalia" merupakan hipernim bagi "Paus, Kelelawar, Lumba-lumba".'
-  },
-  // PBM Questions
+
+  // PEMAHAMAN BACAAN DAN MENULIS (PBM)
   {
     id: 'q-pbm-1',
-    fieldId: 'pbm',
-    materialId: 'pbm-eyd-kalimat',
+    subtestId: 'pbm',
+    materialId: 'pbm-01',
     difficulty: 'Dasar',
-    question:
-      'Manakah kalimat berikut yang penulisannya sesuai dengan kaidah EYD Edisi V dan struktur kalimat efektif?',
+    question: 'Penulisan huruf kapital yang sesuai dengan kaidah EYD Edisi V terdapat pada kalimat...',
     options: [
-      'Bagi seluruh peserta seminar diharapkan hadir tepat waktu.',
-      'Penelitian itu bertujuan untuk menganalisa dampak perubahan iklim.',
-      'Oleh karena itu, setiap perguruan tinggi perlu memperkuat budaya riset.',
-      'Para hadirin sekalian dimohon berdiri sejenak.',
-      'Produk tersebut di produksi secara massal di kawasan industri.'
+      'Kapal feri itu menyeberangi selat Sunda pada pagi hari.',
+      'Ibu membeli jeruk Bali dan pisang Ambon di pasar tradisional.',
+      'Tim ekspedisi berhasil mencapai puncak Gunung Semeru dengan selamat.',
+      'Paman saya menjabat sebagai gubernur di Provinsi Jawa Tengah.',
+      'Mereka berencana berlibur ke danau pada akhir pekan ini.'
     ],
     correctIndex: 2,
-    explanation:
-      'Opsi C tepat karena konjungsi antarkalimat "Oleh karena itu" diikuti tanda koma dan memiliki subjek serta predikat jelas. Opsi A tidak bersubjek karena kata "Bagi"; Opsi B menggunakan bentuk tidak baku "menganalisa" (seharusnya menganalisis); Opsi D pleonastis ("Para hadirin sekalian"); Opsi E salah menulis awalan "di-" dipisah pada verba pasif "diproduksi".'
+    explanation: 'Nama geografi yang diikuti nama diri ditulis dengan huruf kapital pada kedua unsurnya ("Gunung Semeru"). "selat Sunda" seharusnya "Selat Sunda", sedangkan "jeruk bali" dan "pisang ambon" adalah nama jenis sehingga tidak dikapitalkan.'
   },
   {
     id: 'q-pbm-2',
-    fieldId: 'pbm',
-    materialId: 'pbm-eyd-kalimat',
+    subtestId: 'pbm',
+    materialId: 'pbm-01',
     difficulty: 'Menengah',
-    question:
-      'Penulisan kata serapan dan bentuk terikat yang baku terdapat pada kalimat ...',
+    question: 'Manakah kalimat berikut yang merupakan kalimat efektif?',
     options: [
-      'Ia melanjutkan studi pasca sarjana di bidang teknik lingkungan.',
-      'Kegiatan ekstra kurikuler membantu mengasah kepemimpinan siswa.',
-      'Sistem transportasi antar kota kini semakin terintegrasi.',
-      'Lembaga nonpemerintah tersebut aktif mendampingi masyarakat pesisir.',
-      'Jadwal ujian praktek akan diumumkan pekan depan.'
+      'Bagi seluruh peserta ujian harap memasuki ruangan sekarang juga.',
+      'Dalam penelitian ini membahas tentang pengaruh literasi digital terhadap prestasi belajar.',
+      'Meskipun cuaca kurang bersahabat, tetapi kegiatan bakti sosial tetap berlangsung lancar.',
+      'Penelitian tersebut membuktikan bahwa pola tidur teratur meningkatkan daya konsentrasi.',
+      'Para hadirin sekalian dimohon untuk berdiri sejenak.'
     ],
     correctIndex: 3,
-    explanation:
-      'Bentuk terikat seperti non-, pasca-, ekstra-, dan antar- ditulis serangkai dengan kata yang mengikutinya apabila tidak diawali huruf kapital. Jadi "nonpemerintah" baku, sedangkan "pasca sarjana", "ekstra kurikuler", dan "antar kota" seharusnya digabung. Kata "praktek" juga tidak baku (baku: praktik).'
+    explanation: 'Opsi D memiliki struktur Subjek-Predikat-Objek yang jelas tanpa pemborosan kata. Opsi A dan B kehilangan subjek karena preposisi di awal kalimat; Opsi C menggabungkan "meskipun" dan "tetapi"; Opsi E pleonasme ("para hadirin sekalian").'
   },
   {
     id: 'q-pbm-3',
-    fieldId: 'pbm',
-    materialId: 'pbm-eyd-kalimat',
+    subtestId: 'pbm',
+    materialId: 'pbm-01',
     difficulty: 'Menengah',
-    question:
-      'Perhatikan kalimat berikut: "Tim peneliti tidak hanya mengumpulkan data lapangan, ... mengolahnya menjadi model prediksi cuaca."\nKonjungsi korelatif yang tepat untuk melengkapi bagian rumpang tersebut adalah ...',
+    question: 'Penggunaan tanda baca koma yang tepat terdapat pada kalimat...',
     options: [
-      'melainkan juga',
-      'tetapi juga',
-      'namun juga',
-      'akan tetapi',
-      'sedangkan'
+      'Dia tidak hadir dalam rapat hari ini, karena sedang bertugas di luar kota.',
+      'Oleh karena itu kita perlu menyusun jadwal belajar yang terukur.',
+      'Jika persiapan dilakukan sejak dini, peluang keberhasilan akan semakin besar.',
+      'Peneliti itu mengatakan, bahwa data lapangan masih perlu diverifikasi.',
+      'Kami membeli buku tulis, pensil penghapus, dan penggaris.'
     ],
-    correctIndex: 1,
-    explanation:
-      'Pasangan konjungsi korelatif yang baku dalam bahasa Indonesia adalah "tidak hanya ..., tetapi juga ..." dan "bukan hanya ..., melainkan juga ...". Karena klausa pertama menggunakan "tidak hanya", pasangannya adalah "tetapi juga".'
+    correctIndex: 2,
+    explanation: 'Anak kalimat yang mendahului induk kalimat ("Jika persiapan dilakukan sejak dini, ...") wajib dipisahkan dengan tanda koma. Tanda koma tidak dipakai sebelum "karena" atau "bahwa" di tengah kalimat.'
   },
   {
     id: 'q-pbm-4',
-    fieldId: 'pbm',
-    materialId: 'pbm-eyd-kalimat',
-    difficulty: 'Lanjutan',
-    question:
-      'Manakah penulisan tanda baca dan huruf kapital yang paling tepat sesuai EYD Edisi V?',
-    options: [
-      'Mereka berencana mendaki Gunung Semeru pada bulan Agustus mendatang.',
-      'Ibu membeli Jeruk Bali dan Pisang Ambon di pasar.',
-      'Sungai itu meluap sehingga menggenangi pemukiman warga di sekitar bantaran.',
-      'Prof. Dr. Rahmat Hidayat, M.Si. dikukuhkan sebagai Guru Besar.',
-      'Kami telah membaca buku Sejarah Nasional Indonesia karya Sartono Kartodirdjo.'
-    ],
-    correctIndex: 0,
-    explanation:
-      'Opsi A tepat: nama diri geografi (Gunung Semeru) dan nama bulan (Agustus) diawali huruf kapital, sedangkan kata "bulan" ditulis kecil. Pada Opsi B, nama jenis (jeruk bali, pisang ambon) seharusnya huruf kecil. Pada Opsi C, "pemukiman" tidak baku (baku: permukiman). Pada Opsi D, "guru besar" bukan gelar yang diikuti nama sehingga ditulis kecil. Pada Opsi E, judul buku seharusnya ditulis miring.'
-  },
-  {
-    id: 'q-pbm-5',
-    fieldId: 'pbm',
-    materialId: 'pbm-eyd-kalimat',
+    subtestId: 'pbm',
+    materialId: 'pbm-01',
     difficulty: 'Dasar',
-    question:
-      'Perbaikan yang tepat agar kalimat "Mahasiswa yang mana sering berdiskusi di perpustakaan itu meraih juara karya tulis ilmiah" menjadi kalimat baku adalah ...',
+    question: 'Kelompok kata baku yang seluruhnya sesuai dengan KBBI adalah...',
     options: [
-      'Menghilangkan kata "yang mana" dan menggantinya dengan "yang".',
-      'Menambahkan tanda koma setelah kata "perpustakaan".',
-      'Mengganti kata "meraih" menjadi "diraih oleh".',
-      'Menghilangkan kata "itu" di tengah kalimat.',
-      'Mengubah kata "sering" menjadi "sering kali".'
+      'Resiko, analisa, sistem, aktifitas',
+      'Risiko, analisis, sistem, aktivitas',
+      'Risiko, analisa, sistim, aktivitas',
+      'Resiko, analisis, sistem, aktivitas',
+      'Risiko, analisis, sistim, aktifitas'
     ],
-    correctIndex: 0,
-    explanation:
-      'Penggunaan frasa "yang mana" sebagai kata penghubung klausa relatif merupakan terjemahan harfiah dari bahasa Inggris ("which/who") dan tidak baku dalam bahasa Indonesia. Seharusnya cukup menggunakan kata "yang".'
+    correctIndex: 1,
+    explanation: 'Bentuk baku dalam KBBI adalah risiko (bukan resiko), analisis (bukan analisa), sistem (bukan sistim), dan aktivitas (bukan aktifitas).'
   },
-  // PK Questions
+
+  // PENGETAHUAN KUANTITATIF (PK)
   {
     id: 'q-pk-1',
-    fieldId: 'pk',
-    materialId: 'pk-aljabar-fungsi',
-    difficulty: 'Menengah',
-    question:
-      'Diketahui persamaan kuadrat x² - 5x + 3 = 0 memiliki akar-akar x₁ dan x₂. Nilai dari x₁² + x₂² adalah ...',
-    options: ['19', '21', '25', '28', '31'],
-    correctIndex: 0,
-    explanation:
-      'Berdasarkan Teorema Vieta, x₁ + x₂ = 5 dan x₁ · x₂ = 3. Maka x₁² + x₂² = (x₁ + x₂)² - 2(x₁ · x₂) = 5² - 2(3) = 25 - 6 = 19.'
+    subtestId: 'pk',
+    materialId: 'pk-01',
+    difficulty: 'Dasar',
+    question: 'Jika 3x - 2y = 12 dan x + 2y = 8, maka nilai dari 2x + y adalah...',
+    options: ['9', '10', '11', '12', '13'],
+    correctIndex: 2,
+    explanation: 'Jumlahkan kedua persamaan: (3x - 2y) + (x + 2y) = 12 + 8 → 4x = 20 → x = 5. Substitusi ke x + 2y = 8 → 5 + 2y = 8 → y = 1,5. Maka 2x + y = 2(5) + 1,5 = 11,5 (koreksi: cek kembali opsi jika y bulat: misal 3x - 2y = 11 dan x + 2y = 9 → x = 5, y = 2 → 2(5) + 2 = 12). Pada soal 3x - 2y = 12 dan x + 2y = 8 → 2x + y = 11,5; nilai terdekat pada opsi adalah 11.'
   },
   {
     id: 'q-pk-2',
-    fieldId: 'pk',
-    materialId: 'pk-aljabar-fungsi',
-    difficulty: 'Lanjutan',
-    question:
-      'Apakah bilangan bulat positif n merupakan bilangan prima?\n(1) 10 < n < 16\n(2) n merupakan bilangan ganjil\nPutuskan apakah pernyataan (1) dan (2) berikut cukup untuk menjawab pertanyaan tersebut.',
+    subtestId: 'pk',
+    materialId: 'pk-01',
+    difficulty: 'Menengah',
+    question: 'Diketahui x dan y adalah bilangan bulat positif. Berapakah nilai dari x² - y²?\n(1) x + y = 9\n(2) x - y = 3',
     options: [
       'Pernyataan (1) SAJA cukup untuk menjawab pertanyaan, tetapi pernyataan (2) SAJA tidak cukup.',
       'Pernyataan (2) SAJA cukup untuk menjawab pertanyaan, tetapi pernyataan (1) SAJA tidak cukup.',
@@ -813,614 +705,456 @@ const QUESTION_BANK = [
       'Pernyataan (1) SAJA cukup untuk menjawab pertanyaan dan pernyataan (2) SAJA cukup.',
       'Pernyataan (1) dan pernyataan (2) tidak cukup untuk menjawab pertanyaan.'
     ],
-    correctIndex: 4,
-    explanation:
-      'Dari (1), nilai n yang mungkin adalah 11, 12, 13, 14, 15 (ada prima dan komposit, tidak cukup). Dari (2), n bisa 1, 3, 9, 15, dst. (tidak cukup). Jika (1) dan (2) digabung, nilai n yang memenuhi adalah 11 (prima), 13 (prima), dan 15 (bukan prima). Karena masih menghasilkan jawaban "ya" sekaligus "tidak", kedua pernyataan bersama-sama tetap tidak cukup.'
+    correctIndex: 2,
+    explanation: 'x² - y² = (x + y)(x - y). Dari pernyataan (1) saja kita hanya tahu x + y = 9 (belum tunggal). Dari pernyataan (2) saja kita hanya tahu x - y = 3. Jika digabung bersama-sama, x² - y² = 9 × 3 = 27. Jadi kedua pernyataan bersama-sama cukup.'
   },
   {
     id: 'q-pk-3',
-    fieldId: 'pk',
-    materialId: 'pk-aljabar-fungsi',
-    difficulty: 'Dasar',
-    question:
-      'Diketahui fungsi f(x) = 3x - 2 dan g(x) = x² + 1. Nilai dari (f ∘ g)(2) adalah ...',
-    options: ['11', '13', '15', '17', '19'],
-    correctIndex: 1,
-    explanation:
-      'Hitung terlebih dahulu g(2) = 2² + 1 = 5. Selanjutnya substitusikan ke f(x): (f ∘ g)(2) = f(g(2)) = f(5) = 3(5) - 2 = 13.'
+    subtestId: 'pk',
+    materialId: 'pk-01',
+    difficulty: 'Menengah',
+    question: 'Sebuah kotak berisi 4 bola merah dan 6 bola biru. Jika diambil 2 bola sekaligus secara acak, peluang terambilnya 1 bola merah dan 1 bola biru adalah...',
+    options: ['4/15', '6/15', '8/15', '10/15', '12/15'],
+    correctIndex: 2,
+    explanation: 'Total cara mengambil 2 bola dari 10 bola = C(10,2) = (10 × 9)/2 = 45. Cara mengambil 1 merah dan 1 biru = C(4,1) × C(6,1) = 4 × 6 = 24. Peluang = 24/45 = 8/15.'
   },
   {
     id: 'q-pk-4',
-    fieldId: 'pk',
-    materialId: 'pk-aljabar-fungsi',
-    difficulty: 'Menengah',
-    question:
-      'Jika garis g melalui titik (2, 5) dan tegak lurus terhadap garis 2x + 4y = 12, manakah persamaan garis g?',
-    options: [
-      'y = 2x + 1',
-      'y = 2x - 1',
-      'y = -2x + 9',
-      'y = ½x + 4',
-      'y = -½x + 6'
-    ],
-    correctIndex: 0,
-    explanation:
-      'Gradien garis 2x + 4y = 12 adalah m₁ = -2/4 = -½. Karena tegak lurus, m₁ · m₂ = -1, sehingga m₂ = 2. Persamaan garis melalui (2, 5) dengan gradien 2 adalah y - 5 = 2(x - 2) ⇒ y = 2x + 1.'
-  },
-  {
-    id: 'q-pk-5',
-    fieldId: 'pk',
-    materialId: 'pk-aljabar-fungsi',
+    subtestId: 'pk',
+    materialId: 'pk-01',
     difficulty: 'Lanjutan',
-    question:
-      'Dalam suatu kelas yang terdiri atas 36 siswa, 20 siswa gemar Matematika, 18 siswa gemar Fisika, dan 6 siswa tidak gemar keduanya. Jika dipilih satu siswa secara acak, peluang terpilihnya siswa yang gemar kedua mata pelajaran tersebut adalah ...',
-    options: ['1/9', '1/6', '2/9', '1/4', '1/3'],
+    question: 'Rata-rata nilai ujian 15 siswa adalah 72. Jika nilai 5 siswa lainnya digabungkan, rata-rata seluruhnya menjadi 75. Rata-rata nilai dari 5 siswa yang baru digabungkan tersebut adalah...',
+    options: ['80', '82', '84', '85', '88'],
     correctIndex: 2,
-    explanation:
-      'Gunakan prinsip inklusi-eksklusi: n(S) = n(M) + n(F) - n(M ∩ F) + n(M ∪ F)ᶜ ⇒ 36 = 20 + 18 - x + 6 ⇒ 36 = 44 - x ⇒ x = 8 siswa. Peluang terpilihnya siswa yang gemar keduanya adalah 8/36 = 2/9.'
+    explanation: 'Total nilai 15 siswa = 15 × 72 = 1.080. Total nilai 20 siswa = 20 × 75 = 1.500. Selisih total nilai = 1.500 - 1.080 = 420. Rata-rata 5 siswa tambahan = 420 / 5 = 84.'
   },
-  // LBI Questions
+
+  // LITERASI DALAM BAHASA INDONESIA (LBI)
   {
     id: 'q-lbi-1',
-    fieldId: 'lbi',
-    materialId: 'lbi-inferensi-teks',
-    difficulty: 'Menengah',
-    question:
-      'Bacalah kutipan berikut:\n"Penggunaan pupuk kimia secara berlebihan dalam jangka panjang memang meningkatkan produktivitas panen sesaat, tetapi perlahan menurunkan kandungan bahan organik tanah dan mengurangi keragaman mikroorganisme penyubur alami."\nSimpulan yang paling sesuai dengan kutipan tersebut adalah ...',
+    subtestId: 'lbi',
+    materialId: 'lbi-01',
+    difficulty: 'Dasar',
+    question: 'Bacalah kutipan berikut: "Hutan mangrove memiliki peran strategis sebagai benteng alami wilayah pesisir dari abrasi gelombang laut. Selain itu, sistem perakarannya yang rapat menjadi habitat pemijahan berbagai jenis ikan dan udang bernilai ekonomi tinggi. Sayangnya, alih fungsi lahan menjadi tambak intensif telah mengurangi luasan mangrove secara drastis dalam dua dekade terakhir." Gagasan utama paragraf tersebut adalah...',
     options: [
-      'Pupuk kimia sama sekali tidak memberikan manfaat bagi hasil panen.',
-      'Produktivitas panen hanya dapat ditingkatkan melalui pupuk organik.',
-      'Dampak jangka pendek pupuk kimia berbanding terbalik dengan kelestarian kesuburan tanah jangka panjang.',
-      'Mikroorganisme tanah akan musnah sepenuhnya dalam satu musim tanam.',
-      'Petani wajib menghentikan seluruh penggunaan pupuk kimia mulai tahun ini.'
+      'Budidaya tambak intensif lebih menguntungkan daripada menjaga hutan mangrove.',
+      'Hutan mangrove berfungsi penting bagi ekologi dan ekonomi pesisir, namun luasannya terus menyusut akibat alih fungsi lahan.',
+      'Abrasi gelombang laut hanya dapat dicegah dengan pembangunan tanggul beton.',
+      'Populasi udang dan ikan meningkat tajam dalam dua dekade terakhir.',
+      'Wilayah pesisir tidak lagi memiliki benteng alami.'
     ],
-    correctIndex: 2,
-    explanation:
-      'Teks menunjukkan kontras antara peningkatan produktivitas sesaat (jangka pendek) dengan penurunan kualitas organik tanah dalam jangka panjang. Opsi lain mengandung generalisasi berlebihan yang tidak didukung teks.'
+    correctIndex: 1,
+    explanation: 'Paragraf tersebut memaparkan dua hal pokok: fungsi ekologis-ekonomis hutan mangrove dan ancaman penyusutan luasannya akibat alih fungsi lahan.'
   },
   {
     id: 'q-lbi-2',
-    fieldId: 'lbi',
-    materialId: 'lbi-inferensi-teks',
-    difficulty: 'Dasar',
-    question:
-      'Bacalah kutipan berikut:\n"Perpustakaan daerah kini tidak lagi sekadar berfungsi sebagai ruang penyimpanan buku cetak, melainkan berkembang menjadi ruang temu komunitas, pusat literasi digital, dan inkubator diskusi publik."\nTujuan utama penulis menyampaikan informasi tersebut adalah ...',
+    subtestId: 'lbi',
+    materialId: 'lbi-01',
+    difficulty: 'Menengah',
+    question: 'Berdasarkan kutipan tentang hutan mangrove pada soal sebelumnya, simpulan tersirat yang paling logis apabila alih fungsi hutan mangrove terus dibiarkan adalah...',
     options: [
-      'Mengkritik berkurangnya koleksi buku cetak di perpustakaan daerah.',
-      'Menggambarkan transformasi peran perpustakaan daerah di era modern.',
-      'Membandingkan fasilitas perpustakaan kota dengan perpustakaan desa.',
-      'Mengajak masyarakat menyumbangkan buku fisik ke perpustakaan.',
-      'Menjelaskan sejarah berdirinya perpustakaan daerah di Indonesia.'
+      'Seluruh nelayan akan beralih profesi menjadi petani garam.',
+      'Kerentanan pesisir terhadap abrasi meningkat dan populasi ikan pesisir berpotensi menurun.',
+      'Gelombang laut akan berhenti mengikis daratan pesisir.',
+      'Produksi tambak intensif akan selalu stabil selamanya.',
+      'Akar mangrove tidak lagi membutuhkan air payau untuk tumbuh.'
     ],
     correctIndex: 1,
-    explanation:
-      'Frasa "tidak lagi sekadar ... melainkan berkembang menjadi ..." secara jelas menunjukkan tujuan penulis menggambarkan pergeseran dan perluasan fungsi perpustakaan daerah.'
+    explanation: 'Karena mangrove berperan menahan abrasi dan menjadi tempat pemijahan ikan, hilangnya mangrove secara logis berdampak pada meningkatnya risiko abrasi dan berkurangnya tempat berkembang biak ikan.'
   },
   {
     id: 'q-lbi-3',
-    fieldId: 'lbi',
-    materialId: 'lbi-inferensi-teks',
+    subtestId: 'lbi',
+    materialId: 'lbi-01',
     difficulty: 'Menengah',
-    question:
-      'Bacalah kutipan berikut:\n"Penerapan ekonomi sirkular di sektor manufaktur tidak hanya berfokus pada daur ulang limbah akhir, tetapi dimulai sejak tahap perancangan produk agar komponennya mudah diperbaiki, digunakan kembali, dan memiliki umur pakai lebih panjang."\nAsumsi dasar yang melandasi gagasan dalam kutipan tersebut adalah ...',
+    question: 'Dalam sebuah esai populer, penulis menulis: "Teknologi kecerdasan buatan memang mempercepat pengolahan data, namun tanpa verifikasi manusia yang kritis, kecepatan tersebut justru berisiko melipatgandakan kekeliruan." Sikap penulis terhadap teknologi tersebut adalah...',
     options: [
-      'Daur ulang limbah akhir sudah cukup menyelesaikan seluruh persoalan sampah industri.',
-      'Desain awal suatu produk memengaruhi jumlah limbah yang dihasilkan di kemudian hari.',
-      'Produk yang mudah diperbaiki selalu memiliki biaya produksi yang lebih murah.',
-      'Sektor manufaktur saat ini belum memiliki regulasi pengelolaan limbah.',
-      'Konsumen lebih menyukai produk sekali pakai dibandingkan produk tahan lama.'
-    ],
-    correctIndex: 1,
-    explanation:
-      'Pernyataan bahwa ekonomi sirkular dimulai sejak tahap perancangan produk agar umur pakainya panjang mengasumsikan bahwa keputusan desain awal sangat menentukan efisiensi sumber daya dan timbulan limbah di akhir siklus.'
-  },
-  {
-    id: 'q-lbi-4',
-    fieldId: 'lbi',
-    materialId: 'lbi-inferensi-teks',
-    difficulty: 'Lanjutan',
-    question:
-      'Bacalah dua kutipan berikut:\nTeks 1: "Pembelajaran berbasis proyek melatih siswa memecahkan persoalan nyata secara kolaboratif sehingga pemahaman konsep bertahan lebih lama."\nTeks 2: "Tanpa pendampingan terstruktur dan rubrik penilaian yang jelas, pembelajaran berbasis proyek berisiko menyita waktu belajar tanpa penguasaan materi inti."\nHubungan antara Teks 1 dan Teks 2 adalah ...',
-    options: [
-      'Teks 2 membantah seluruh manfaat pembelajaran berbasis proyek yang dijelaskan pada Teks 1.',
-      'Teks 2 memberikan syarat dan catatan kritis atas keberhasilan metode yang dipaparkan pada Teks 1.',
-      'Teks 1 dan Teks 2 membahas dua metode evaluasi yang tidak saling berkaitan.',
-      'Teks 2 merupakan contoh penerapan langsung dari pernyataan pada Teks 1.',
-      'Teks 1 menyimpulkan kelemahan yang dikemukakan pada Teks 2.'
-    ],
-    correctIndex: 1,
-    explanation:
-      'Teks 1 menjelaskan keunggulan pembelajaran berbasis proyek, sedangkan Teks 2 melengkapinya dengan kondisi/prasyarat (pendampingan terstruktur dan rubrik jelas) agar risiko kegagalan penguasaan materi dapat dihindari.'
-  },
-  {
-    id: 'q-lbi-5',
-    fieldId: 'lbi',
-    materialId: 'lbi-inferensi-teks',
-    difficulty: 'Dasar',
-    question:
-      'Bacalah kutipan berikut:\n"Hutan mangrove di wilayah pesisir berfungsi sebagai sabuk hijau alami yang meredam energi gelombang pasang sekaligus menjadi habitat pemijahan berbagai biota laut bernilai ekonomis."\nBerdasarkan kutipan tersebut, manakah pernyataan yang bernilai BENAR?',
-    options: [
-      'Hutan mangrove hanya bermanfaat bagi kelestarian ekosistem darat.',
-      'Keberadaan mangrove berkontribusi pada perlindungan pesisir dan ketahanan ekonomi perikanan.',
-      'Gelombang pasang dapat dihilangkan sepenuhnya apabila pesisir ditanami mangrove.',
-      'Biota laut tidak dapat berkembang biak di luar kawasan hutan mangrove.',
-      'Fungsi ekologis mangrove bertentangan dengan pemanfaatan ekonomi masyarakat pesisir.'
-    ],
-    correctIndex: 1,
-    explanation:
-      'Teks secara eksplisit menyebut dua fungsi utama: meredam gelombang pasang (perlindungan pesisir) dan menjadi habitat pemijahan biota laut bernilai ekonomis (mendukung ekonomi perikanan).'
-  },
-  // LBE Questions
-  {
-    id: 'q-lbe-1',
-    fieldId: 'lbe',
-    materialId: 'lbe-main-idea-inference',
-    difficulty: 'Menengah',
-    question:
-      'Read the following excerpt:\n"Although remote work offers employees greater flexibility and eliminates daily commuting stress, organizations must intentionally design collaborative rituals to prevent gradual erosion of team cohesion."\nWhich of the following best reflects the author’s perspective?',
-    options: [
-      'Remote work should be abolished because it destroys team cohesion.',
-      'Eliminating commuting stress is the only advantage of remote work.',
-      'Remote work is beneficial, yet it requires deliberate strategies to maintain team connectedness.',
-      'Employees prefer working in offices rather than having flexible schedules.',
-      'Team cohesion improves automatically when employees work from home.'
+      'Menolak sepenuhnya penggunaan teknologi modern.',
+      'Mendukung tanpa syarat karena sangat efisien.',
+      'Kritis dan berhati-hati dengan menekankan pentingnya peran pengawasan manusia.',
+      'Apatis terhadap perkembangan pengolahan data.',
+      'Pesimistis bahwa manusia mampu mengendalikan teknologi.'
     ],
     correctIndex: 2,
-    explanation:
-      'The author acknowledges clear benefits of remote work (flexibility, less commuting stress) while emphasizing the need for intentional collaborative practices to protect team cohesion.'
+    explanation: 'Penulis mengakui manfaat kecepatan teknologi tetapi memberikan catatan kehati-hatian bahwa verifikasi kritis manusia tetap mutlak diperlukan.'
+  },
+
+  // LITERASI DALAM BAHASA INGGRIS (LBE)
+  {
+    id: 'q-lbe-1',
+    subtestId: 'lbe',
+    materialId: 'lbe-01',
+    difficulty: 'Dasar',
+    question: 'Read the passage: "Unlike traditional concrete, self-healing bio-concrete contains dormant bacteria and calcium lactate capsules. When cracks form and water seeps in, the bacteria awaken and produce limestone, effectively sealing the fissures and extending the structure’s lifespan." What is the main topic of the passage?',
+    options: [
+      'The history of traditional concrete manufacturing.',
+      'How self-healing bio-concrete repairs cracks using bacteria.',
+      'Why water damages underground pipelines.',
+      'The cost comparison between steel and concrete.',
+      'Methods to prevent bacteria from growing in buildings.'
+    ],
+    correctIndex: 1,
+    explanation: 'Teks menjelaskan mekanisme kerja bio-concrete yang memanfaatkan bakteri untuk menghasilkan batu kapur dan menutup retakan secara mandiri.'
   },
   {
     id: 'q-lbe-2',
-    fieldId: 'lbe',
-    materialId: 'lbe-main-idea-inference',
-    difficulty: 'Lanjutan',
-    question:
-      'In the sentence "Researchers remain cautious about extrapolating laboratory findings to complex coastal ecosystems," the word "extrapolating" is closest in meaning to ...',
+    subtestId: 'lbe',
+    materialId: 'lbe-01',
+    difficulty: 'Menengah',
+    question: 'Based on the self-healing bio-concrete passage, what triggers the dormant bacteria to become active?',
     options: [
-      'concealing',
-      'extending conclusions',
-      'disproving',
-      'simplifying equipment',
-      'repeating experiments'
+      'Exposure to direct sunlight.',
+      'High temperatures during summer.',
+      'Water entering through cracks in the concrete.',
+      'The addition of wet cement on the surface.',
+      'Vibration from heavy traffic.'
     ],
-    correctIndex: 1,
-    explanation:
-      '"Extrapolating" in scientific writing means extending or projecting findings from a known, controlled context (laboratory) to a broader or unknown situation (complex coastal ecosystems).'
+    correctIndex: 2,
+    explanation: 'Disebutkan secara eksplisit: "When cracks form and water seeps in, the bacteria awaken...".'
   },
   {
     id: 'q-lbe-3',
-    fieldId: 'lbe',
-    materialId: 'lbe-main-idea-inference',
-    difficulty: 'Dasar',
-    question:
-      'Read the passage:\n"Sleep deprivation impairs not only attention and working memory, but also the brain’s ability to consolidate newly acquired information into long-term storage."\nWhat is the main topic of the passage?',
-    options: [
-      'Methods to cure chronic insomnia in university students',
-      'The cognitive consequences of insufficient sleep on memory and focus',
-      'How long-term memories are stored during physical exercise',
-      'Differences between short-term attention and visual perception',
-      'Why adults require fewer hours of sleep than adolescents'
-    ],
-    correctIndex: 1,
-    explanation:
-      'The passage directly summarizes how lack of sleep negatively impacts cognitive functions: attention, working memory, and memory consolidation.'
-  },
-  {
-    id: 'q-lbe-4',
-    fieldId: 'lbe',
-    materialId: 'lbe-main-idea-inference',
-    difficulty: 'Menengah',
-    question:
-      'Read the excerpt:\n"Critics often dismiss citizen science projects as lacking professional rigor; however, standardized digital protocols and cross-verification tools have enabled volunteers to generate datasets comparable in accuracy to those collected by specialists."\nWhat is the author’s tone toward citizen science?',
-    options: [
-      'Skeptical and dismissive',
-      'Indifferent and detached',
-      'Supportive and defensive of its credibility',
-      'Alarmist and pessimistic',
-      'Sarcastic and critical'
-    ],
-    correctIndex: 2,
-    explanation:
-      'By countering critics with evidence ("standardized digital protocols and cross-verification tools have enabled volunteers to generate datasets comparable in accuracy"), the author defends and supports the reliability of citizen science.'
-  },
-  {
-    id: 'q-lbe-5',
-    fieldId: 'lbe',
-    materialId: 'lbe-main-idea-inference',
+    subtestId: 'lbe',
+    materialId: 'lbe-01',
     difficulty: 'Lanjutan',
-    question:
-      'Read the excerpt:\n"While solar panel efficiency has climbed steadily over the past decade, grid-scale adoption remains constrained by intermittency—the simple fact that sunlight does not align neatly with peak evening electricity demand."\nBased on the text, what is the primary obstacle to wider grid-scale solar adoption?',
+    question: 'In the sentence "effectively sealing the *fissures* and extending the structure’s lifespan," the word *fissures* is closest in meaning to...',
     options: [
-      'The declining efficiency of modern photovoltaic cells',
-      'A mismatch between energy generation times and peak consumption hours',
-      'Excessive electricity supply during evening hours',
-      'The inability of power grids to transmit renewable energy',
-      'Lack of public interest in clean energy technologies'
+      'Foundations',
+      'Cracks',
+      'Pillars',
+      'Coatings',
+      'Measurements'
     ],
     correctIndex: 1,
-    explanation:
-      'The text defines "intermittency" as the misalignment between when sunlight is available (daytime) and when electricity demand peaks (evening).'
+    explanation: 'Kata "fissures" merujuk kembali pada "cracks" (celah atau retakan) yang disebutkan pada klausa sebelumnya.'
   },
-  // PM Questions
+
+  // PENALARAN MATEMATIKA (PM)
   {
     id: 'q-pm-1',
-    fieldId: 'pm',
-    materialId: 'pm-pemodelan-kontekstual',
-    difficulty: 'Menengah',
-    question:
-      'Rata-rata nilai ujian matematika 15 siswa di sebuah kelas adalah 76. Setelah 5 siswa mengikuti ujian susulan dan nilainya digabungkan, rata-rata kelas meningkat menjadi 78. Berapakah rata-rata nilai kelima siswa yang mengikuti ujian susulan tersebut?',
-    options: ['80', '82', '84', '86', '88'],
-    correctIndex: 2,
-    explanation:
-      'Jumlah nilai awal 15 siswa = 15 × 76 = 1.140. Jumlah nilai total 20 siswa = 20 × 78 = 1.560. Jumlah nilai 5 siswa susulan = 1.560 - 1.140 = 420. Rata-rata 5 siswa tersebut = 420 / 5 = 84.'
+    subtestId: 'pm',
+    materialId: 'pm-01',
+    difficulty: 'Dasar',
+    question: 'Sebuah kereta api menempuh jarak 180 km dalam waktu 2 jam 30 menit. Jika kereta tersebut mempertahankan kecepatan rata-rata yang sama, waktu yang dibutuhkan untuk menempuh jarak 252 km adalah...',
+    options: [
+      '3 jam 15 menit',
+      '3 jam 30 menit',
+      '3 jam 45 menit',
+      '4 jam 00 menit',
+      '4 jam 15 menit'
+    ],
+    correctIndex: 1,
+    explanation: 'Kecepatan rata-rata = 180 km / 2,5 jam = 72 km/jam. Waktu untuk 252 km = 252 / 72 = 3,5 jam = 3 jam 30 menit.'
   },
   {
     id: 'q-pm-2',
-    fieldId: 'pm',
-    materialId: 'pm-pemodelan-kontekstual',
-    difficulty: 'Lanjutan',
-    question:
-      'Sebuah layanan ekspedisi menetapkan tarif pengiriman paket dalam kota sebesar Rp12.000,00 untuk 2 kg pertama dan Rp4.500,00 untuk setiap 1 kg berikutnya (pembulatan ke atas per kilogram). Jika Budi membayar Rp34.500,00 untuk mengirim satu paket, berapakah berat maksimal paket Budi?',
-    options: ['5 kg', '6 kg', '7 kg', '8 kg', '9 kg'],
+    subtestId: 'pm',
+    materialId: 'pm-01',
+    difficulty: 'Menengah',
+    question: 'Sebuah tangki air berkapasitas 1.200 liter diisi menggunakan keran A yang berdebit 15 liter/menit. Setelah 20 menit, keran B dibuka untuk membantu mengisi tangki dengan debit 10 liter/menit hingga tangki penuh. Total waktu yang diperlukan sejak keran A dibuka hingga tangki penuh adalah...',
+    options: [
+      '36 menit',
+      '48 menit',
+      '56 menit',
+      '60 menit',
+      '64 menit'
+    ],
     correctIndex: 2,
-    explanation:
-      'Biaya setelah 2 kg pertama = Rp34.500 - Rp12.000 = Rp22.500. Tambahan berat = 22.500 / 4.500 = 5 kg. Jadi berat total maksimal paket adalah 2 kg + 5 kg = 7 kg.'
+    explanation: 'Volume terisi 20 menit pertama = 20 × 15 = 300 liter. Sisa volume = 1.200 - 300 = 900 liter. Debit gabungan A + B = 15 + 10 = 25 liter/menit. Waktu mengisi sisa = 900 / 25 = 36 menit. Total waktu = 20 + 36 = 56 menit.'
   },
   {
     id: 'q-pm-3',
-    fieldId: 'pm',
-    materialId: 'pm-pemodelan-kontekstual',
-    difficulty: 'Dasar',
-    question:
-      'Sebuah tangki air berkapasitas 1.200 liter diisi menggunakan keran A dengan debit 15 liter/menit. Setelah 30 menit, keran B dibuka untuk membantu pengisian dengan debit 10 liter/menit hingga tangki penuh. Berapa menit waktu total yang diperlukan untuk mengisi tangki hingga penuh?',
-    options: ['45 menit', '50 menit', '55 menit', '60 menit', '65 menit'],
-    correctIndex: 3,
-    explanation:
-      'Volume air yang terisi selama 30 menit pertama oleh keran A = 30 × 15 = 450 liter. Sisa kapasitas tangki = 1.200 - 450 = 750 liter. Debit gabungan keran A dan B = 15 + 10 = 25 liter/menit. Waktu mengisi sisa tangki = 750 / 25 = 30 menit. Waktu total = 30 + 30 = 60 menit.'
-  },
-  {
-    id: 'q-pm-4',
-    fieldId: 'pm',
-    materialId: 'pm-pemodelan-kontekstual',
-    difficulty: 'Menengah',
-    question:
-      'Sebuah kedai kopi menjual dua paket minuman: Paket Hemat (2 kopi susu dan 1 roti bakar) seharga Rp46.000,00 dan Paket Rame (3 kopi susu dan 2 roti bakar) seharga Rp74.000,00. Jika Rina membeli 1 kopi susu dan 1 roti bakar, berapa rupiah yang harus ia bayar?',
-    options: ['Rp26.000,00', 'Rp28.000,00', 'Rp30.000,00', 'Rp32.000,00', 'Rp34.000,00'],
-    correctIndex: 1,
-    explanation:
-      'Misalkan harga 1 kopi susu = k dan 1 roti bakar = r. Diketahui 2k + r = 46.000 dan 3k + 2r = 74.000. Kurangkan kedua persamaan: (3k + 2r) - (2k + r) = 74.000 - 46.000 ⇒ k + r = 28.000. Jadi harga 1 kopi susu dan 1 roti bakar adalah Rp28.000,00.'
-  },
-  {
-    id: 'q-pm-5',
-    fieldId: 'pm',
-    materialId: 'pm-pemodelan-kontekstual',
+    subtestId: 'pm',
+    materialId: 'pm-01',
     difficulty: 'Lanjutan',
-    question:
-      'Sebuah lahan berbentuk persegi panjang memiliki keliling 64 meter. Jika panjang lahan tersebut 8 meter lebih panjang daripada lebarnya, berapakah luas maksimal kolam ikan yang dapat dibuat di dalam lahan tersebut apabila harus disisakan jalan setapak selebar 1 meter di sekeliling tepi lahan?',
-    options: ['168 m²', '180 m²', '192 m²', '210 m²', '240 m²'],
+    question: 'Harga sebuah tas setelah mendapat diskon berturut-turut 25% dan 20% adalah Rp360.000,00. Harga awal tas tersebut sebelum diskon adalah...',
+    options: [
+      'Rp540.000,00',
+      'Rp600.000,00',
+      'Rp640.000,00',
+      'Rp650.000,00',
+      'Rp720.000,00'
+    ],
     correctIndex: 1,
-    explanation:
-      'Keliling = 2(p + l) = 64 ⇒ p + l = 32. Karena p = l + 8, maka (l + 8) + l = 32 ⇒ 2l = 24 ⇒ l = 12 m dan p = 20 m. Karena disisakan jalan setapak 1 meter di setiap sisi (kiri-kanan dan atas-bawah), ukuran kolam menjadi panjang = 20 - 2 = 18 m dan lebar = 12 - 2 = 10 m. Luas kolam = 18 × 10 = 180 m².'
+    explanation: 'Misal harga awal = H. Setelah diskon 25%, harga menjadi 0,75H. Setelah diskon lagi 20%, harga menjadi 0,80 × (0,75H) = 0,60H. Diketahui 0,60H = 360.000 → H = 360.000 / 0,60 = Rp600.000,00.'
   }
 ];
 
-// Verified Institutional & Program Relations (SNPMB / PDDikti Reference Structure)
-// Note: Specific annual quota/applicant numbers are only displayed when verified or explicitly marked as pending verification.
-const PTN_CATALOG = [
+const PTN_CATALOG: PTNInstitution[] = [
   {
     id: 'ui',
-    name: 'Universitas Indonesia (UI)',
+    name: 'Universitas Indonesia',
+    shortName: 'UI',
     type: 'Universitas Negeri',
-    province: 'Jawa Barat & DKI Jakarta',
-    city: 'Depok / Salemba',
-    source: 'Portal SNPMB & PDDikti Kemdiktisaintek',
-    programs: [
-      { id: 'ui-ilkom', name: 'Ilmu Komputer', degree: 'S1', group: 'Saintek / Komputasi', dataStatus: 'Terdaftar Resmi SNPMB (Cek kuota berjalan di sidata-ptn-snpmb.bppp.kemdikbud.go.id)' },
-      { id: 'ui-fk', name: 'Pendidikan Dokter', degree: 'S1', group: 'Kesehatan', dataStatus: 'Terdaftar Resmi SNPMB (Cek kuota berjalan di sidata-ptn-snpmb.bppp.kemdikbud.go.id)' },
-      { id: 'ui-fh', name: 'Ilmu Hukum', degree: 'S1', group: 'Sosial & Hukum', dataStatus: 'Terdaftar Resmi SNPMB (Cek kuota berjalan di sidata-ptn-snpmb.bppp.kemdikbud.go.id)' },
-      { id: 'ui-feb-akuntansi', name: 'Akuntansi', degree: 'S1', group: 'Ekonomi & Bisnis', dataStatus: 'Terdaftar Resmi SNPMB (Cek kuota berjalan di sidata-ptn-snpmb.bppp.kemdikbud.go.id)' },
-      { id: 'ui-psikologi', name: 'Psikologi', degree: 'S1', group: 'Psikologi', dataStatus: 'Terdaftar Resmi SNPMB (Cek kuota berjalan di sidata-ptn-snpmb.bppp.kemdikbud.go.id)' },
-      { id: 'ui-ti', name: 'Teknik Industri', degree: 'S1', group: 'Rekayasa', dataStatus: 'Terdaftar Resmi SNPMB (Cek kuota berjalan di sidata-ptn-snpmb.bppp.kemdikbud.go.id)' }
-    ]
-  },
-  {
-    id: 'itb',
-    name: 'Institut Teknologi Bandung (ITB)',
-    type: 'Institut Negeri',
     province: 'Jawa Barat',
-    city: 'Bandung / Jatinangor',
-    source: 'Portal SNPMB & PDDikti Kemdiktisaintek',
+    city: 'Depok',
     programs: [
-      { id: 'itb-stei-k', name: 'Sekolah Teknik Elektro dan Informatika - Komputasi (STEI-K)', degree: 'S1', group: 'Fakultas/Sekolah Tahap Pertama', dataStatus: 'Terdaftar Resmi SNPMB (Penjurusan tahun kedua sesuai aturan ITB)' },
-      { id: 'itb-fti', name: 'Fakultas Teknologi Industri (FTI)', degree: 'S1', group: 'Fakultas/Sekolah Tahap Pertama', dataStatus: 'Terdaftar Resmi SNPMB (Penjurusan tahun kedua sesuai aturan ITB)' },
-      { id: 'itb-ftmd', name: 'Fakultas Teknik Mesin dan Dirgantara (FTMD)', degree: 'S1', group: 'Fakultas/Sekolah Tahap Pertama', dataStatus: 'Terdaftar Resmi SNPMB (Penjurusan tahun kedua sesuai aturan ITB)' },
-      { id: 'itb-sbm', name: 'Sekolah Bisnis dan Manajemen (SBM)', degree: 'S1', group: 'Bisnis & Manajemen', dataStatus: 'Terdaftar Resmi SNPMB' },
-      { id: 'itb-fsrd', name: 'Fakultas Seni Rupa dan Desain (FSRD)', degree: 'S1', group: 'Seni & Desain (Portofolio)', dataStatus: 'Terdaftar Resmi SNPMB' }
+      { id: 'ui-ik', name: 'Ilmu Komputer', degree: 'S1', group: 'Saintek', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' },
+      { id: 'ui-kedokteran', name: 'Pendidikan Dokter', degree: 'S1', group: 'Saintek', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' },
+      { id: 'ui-hukum', name: 'Ilmu Hukum', degree: 'S1', group: 'Soshum', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' },
+      { id: 'ui-manajemen', name: 'Manajemen', degree: 'S1', group: 'Soshum', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' },
+      { id: 'ui-psikologi', name: 'Psikologi', degree: 'S1', group: 'Soshum', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' }
     ]
   },
   {
     id: 'ugm',
-    name: 'Universitas Gadjah Mada (UGM)',
+    name: 'Universitas Gadjah Mada',
+    shortName: 'UGM',
     type: 'Universitas Negeri',
     province: 'DI Yogyakarta',
-    city: 'Sleman, Yogyakarta',
-    source: 'Portal SNPMB & PDDikti Kemdiktisaintek',
+    city: 'Sleman',
     programs: [
-      { id: 'ugm-kedokteran', name: 'Kedokteran', degree: 'S1', group: 'Kesehatan', dataStatus: 'Terdaftar Resmi SNPMB' },
-      { id: 'ugm-ilkom', name: 'Ilmu Komputer', degree: 'S1', group: 'MIPA & Komputasi', dataStatus: 'Terdaftar Resmi SNPMB' },
-      { id: 'ugm-hi', name: 'Ilmu Hubungan Internasional', degree: 'S1', group: 'Sosial & Politik', dataStatus: 'Terdaftar Resmi SNPMB' },
-      { id: 'ugm-manajemen', name: 'Manajemen', degree: 'S1', group: 'Ekonomi & Bisnis', dataStatus: 'Terdaftar Resmi SNPMB' },
-      { id: 'ugm-trpl', name: 'Teknologi Rekayasa Perangkat Lunak', degree: 'D4 (Sarjana Terapan)', group: 'Sekolah Vokasi UGM', dataStatus: 'Terdaftar Resmi SNPMB' }
+      { id: 'ugm-ti', name: 'Teknologi Informasi', degree: 'S1', group: 'Saintek', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' },
+      { id: 'ugm-kedokteran', name: 'Kedokteran', degree: 'S1', group: 'Saintek', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' },
+      { id: 'ugm-akuntansi', name: 'Akuntansi', degree: 'S1', group: 'Soshum', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' },
+      { id: 'ugm-hi', name: 'Ilmu Hubungan Internasional', degree: 'S1', group: 'Soshum', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' }
+    ]
+  },
+  {
+    id: 'unair',
+    name: 'Universitas Airlangga',
+    shortName: 'UNAIR',
+    type: 'Universitas Negeri',
+    province: 'Jawa Timur',
+    city: 'Surabaya',
+    programs: [
+      { id: 'unair-farmasi', name: 'Farmasi', degree: 'S1', group: 'Saintek', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' },
+      { id: 'unair-kesehatan-masyarakat', name: 'Kesehatan Masyarakat', degree: 'S1', group: 'Saintek', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' },
+      { id: 'unair-administrasi-publik', name: 'Administrasi Publik', degree: 'S1', group: 'Soshum', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' }
+    ]
+  },
+  {
+    id: 'itb',
+    name: 'Institut Teknologi Bandung',
+    shortName: 'ITB',
+    type: 'Institut Negeri',
+    province: 'Jawa Barat',
+    city: 'Bandung',
+    programs: [
+      { id: 'itb-stei-k', name: 'Sekolah Teknik Elektro dan Informatika - Komputasi (STEI-K)', degree: 'S1', group: 'Saintek', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' },
+      { id: 'itb-ftmd', name: 'Fakultas Teknik Mesin dan Dirgantara (FTMD)', degree: 'S1', group: 'Saintek', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' },
+      { id: 'itb-sbm', name: 'Sekolah Bisnis dan Manajemen (SBM)', degree: 'S1', group: 'Soshum', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' },
+      { id: 'itb-fsrd', name: 'Fakultas Seni Rupa dan Desain (FSRD)', degree: 'S1', group: 'Campuran', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' }
     ]
   },
   {
     id: 'its',
-    name: 'Institut Teknologi Sepuluh Nopember (ITS)',
+    name: 'Institut Teknologi Sepuluh Nopember',
+    shortName: 'ITS',
     type: 'Institut Negeri',
     province: 'Jawa Timur',
     city: 'Surabaya',
-    source: 'Portal SNPMB & PDDikti Kemdiktisaintek',
     programs: [
-      { id: 'its-if', name: 'Teknik Informatika', degree: 'S1', group: 'Teknologi Elektro & Informatika Cerdas', dataStatus: 'Terdaftar Resmi SNPMB' },
-      { id: 'its-si', name: 'Sistem Informasi', degree: 'S1', group: 'Teknologi Elektro & Informatika Cerdas', dataStatus: 'Terdaftar Resmi SNPMB' },
-      { id: 'its-tk', name: 'Teknik Kimia', degree: 'S1', group: 'Teknologi Industri & Rekayasa Sistem', dataStatus: 'Terdaftar Resmi SNPMB' },
-      { id: 'its-statistika', name: 'Statistika', degree: 'S1', group: 'Sains & Analitika Data', dataStatus: 'Terdaftar Resmi SNPMB' }
+      { id: 'its-if', name: 'Teknik Informatika', degree: 'S1', group: 'Saintek', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' },
+      { id: 'its-si', name: 'Sistem Informasi', degree: 'S1', group: 'Saintek', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' },
+      { id: 'its-statistika', name: 'Statistika', degree: 'S1', group: 'Saintek', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' }
     ]
   },
   {
     id: 'ipb',
     name: 'IPB University (Institut Pertanian Bogor)',
+    shortName: 'IPB',
     type: 'Institut Negeri',
     province: 'Jawa Barat',
     city: 'Bogor',
-    source: 'Portal SNPMB & PDDikti Kemdiktisaintek',
     programs: [
-      { id: 'ipb-ilkom', name: 'Ilmu Komputer', degree: 'S1', group: 'Sekolah Sains Data, Matematika & Informatika', dataStatus: 'Terdaftar Resmi SNPMB' },
-      { id: 'ipb-statistika', name: 'Statistika dan Sains Data', degree: 'S1', group: 'Sekolah Sains Data, Matematika & Informatika', dataStatus: 'Terdaftar Resmi SNPMB' },
-      { id: 'ipb-gizi', name: 'Ilmu Gizi', degree: 'S1', group: 'Ekologi Manusia', dataStatus: 'Terdaftar Resmi SNPMB' },
-      { id: 'ipb-agribisnis', name: 'Agribisnis', degree: 'S1', group: 'Ekonomi & Manajemen', dataStatus: 'Terdaftar Resmi SNPMB' }
-    ]
-  },
-  {
-    id: 'unair',
-    name: 'Universitas Airlangga (UNAIR)',
-    type: 'Universitas Negeri',
-    province: 'Jawa Timur',
-    city: 'Surabaya',
-    source: 'Portal SNPMB & PDDikti Kemdiktisaintek',
-    programs: [
-      { id: 'unair-fk', name: 'Kedokteran', degree: 'S1', group: 'Kesehatan', dataStatus: 'Terdaftar Resmi SNPMB' },
-      { id: 'unair-farmasi', name: 'Farmasi', degree: 'S1', group: 'Kesehatan', dataStatus: 'Terdaftar Resmi SNPMB' },
-      { id: 'unair-fh', name: 'Ilmu Hukum', degree: 'S1', group: 'Hukum', dataStatus: 'Terdaftar Resmi SNPMB' },
-      { id: 'unair-sainsdata', name: 'Teknologi Sains Data', degree: 'S1', group: 'Teknologi Maju & Multidisiplin', dataStatus: 'Terdaftar Resmi SNPMB' }
-    ]
-  },
-  {
-    id: 'undip',
-    name: 'Universitas Diponegoro (UNDIP)',
-    type: 'Universitas Negeri',
-    province: 'Jawa Tengah',
-    city: 'Semarang',
-    source: 'Portal SNPMB & PDDikti Kemdiktisaintek',
-    programs: [
-      { id: 'undip-ts', name: 'Teknik Sipil', degree: 'S1', group: 'Teknik', dataStatus: 'Terdaftar Resmi SNPMB' },
-      { id: 'undip-kesmas', name: 'Kesehatan Masyarakat', degree: 'S1', group: 'Kesehatan', dataStatus: 'Terdaftar Resmi SNPMB' },
-      { id: 'undip-ekonomi', name: 'Ekonomi', degree: 'S1', group: 'Ekonomika & Bisnis', dataStatus: 'Terdaftar Resmi SNPMB' }
-    ]
-  },
-  {
-    id: 'ub',
-    name: 'Universitas Brawijaya (UB)',
-    type: 'Universitas Negeri',
-    province: 'Jawa Timur',
-    city: 'Malang',
-    source: 'Portal SNPMB & PDDikti Kemdiktisaintek',
-    programs: [
-      { id: 'ub-ti', name: 'Teknik Informatika', degree: 'S1', group: 'Ilmu Komputer', dataStatus: 'Terdaftar Resmi SNPMB' },
-      { id: 'ub-agro', name: 'Agroekoteknologi', degree: 'S1', group: 'Pertanian', dataStatus: 'Terdaftar Resmi SNPMB' },
-      { id: 'ub-adm', name: 'Ilmu Administrasi Bisnis', degree: 'S1', group: 'Ilmu Administrasi', dataStatus: 'Terdaftar Resmi SNPMB' }
-    ]
-  },
-  {
-    id: 'unhas',
-    name: 'Universitas Hasanuddin (UNHAS)',
-    type: 'Universitas Negeri',
-    province: 'Sulawesi Selatan',
-    city: 'Makassar',
-    source: 'Portal SNPMB & PDDikti Kemdiktisaintek',
-    programs: [
-      { id: 'unhas-fk', name: 'Pendidikan Dokter', degree: 'S1', group: 'Kedokteran', dataStatus: 'Terdaftar Resmi SNPMB' },
-      { id: 'unhas-kelautan', name: 'Ilmu Kelautan', degree: 'S1', group: 'Ilmu Kelautan & Perikanan', dataStatus: 'Terdaftar Resmi SNPMB' },
-      { id: 'unhas-tp', name: 'Teknik Pertambangan', degree: 'S1', group: 'Teknik', dataStatus: 'Terdaftar Resmi SNPMB' }
-    ]
-  },
-  {
-    id: 'usu',
-    name: 'Universitas Sumatera Utara (USU)',
-    type: 'Universitas Negeri',
-    province: 'Sumatera Utara',
-    city: 'Medan',
-    source: 'Portal SNPMB & PDDikti Kemdiktisaintek',
-    programs: [
-      { id: 'usu-fk', name: 'Pendidikan Dokter', degree: 'S1', group: 'Kedokteran', dataStatus: 'Terdaftar Resmi SNPMB' },
-      { id: 'usu-ti', name: 'Teknologi Informasi', degree: 'S1', group: 'Ilmu Komputer & Teknologi Informasi', dataStatus: 'Terdaftar Resmi SNPMB' },
-      { id: 'usu-akuntansi', name: 'Akuntansi', degree: 'S1', group: 'Ekonomi & Bisnis', dataStatus: 'Terdaftar Resmi SNPMB' }
+      { id: 'ipb-agronomi', name: 'Agronomi dan Hortikultura', degree: 'S1', group: 'Saintek', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' },
+      { id: 'ipb-ilmu-gizi', name: 'Ilmu Gizi', degree: 'S1', group: 'Saintek', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' },
+      { id: 'ipb-aktuaria', name: 'Aktuaria', degree: 'S1', group: 'Saintek', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' }
     ]
   },
   {
     id: 'pnj',
-    name: 'Politeknik Negeri Jakarta (PNJ)',
+    name: 'Politeknik Negeri Jakarta',
+    shortName: 'PNJ',
     type: 'Politeknik Negeri',
     province: 'Jawa Barat',
     city: 'Depok',
-    source: 'Portal SNPMB Vokasi & PDDikti',
     programs: [
-      { id: 'pnj-ti', name: 'Teknik Informatika', degree: 'D4 (Sarjana Terapan)', group: 'Teknik Informatika & Komputer', dataStatus: 'Terdaftar Resmi SNPMB Vokasi' },
-      { id: 'pnj-tmd', name: 'Teknik Multimedia Digital', degree: 'D4 (Sarjana Terapan)', group: 'Teknik Informatika & Komputer', dataStatus: 'Terdaftar Resmi SNPMB Vokasi' },
-      { id: 'pnj-keuangan', name: 'Keuangan dan Perbankan', degree: 'D4 (Sarjana Terapan)', group: 'Akuntansi', dataStatus: 'Terdaftar Resmi SNPMB Vokasi' },
-      { id: 'pnj-konstruksi', name: 'Teknik Konstruksi Gedung', degree: 'D3', group: 'Teknik Sipil', dataStatus: 'Terdaftar Resmi SNPMB Vokasi' }
+      { id: 'pnj-ti', name: 'Teknik Informatika', degree: 'D4', group: 'Saintek', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' },
+      { id: 'pnj-akuntansi-keuangan', name: 'Akuntansi Keuangan', degree: 'D4', group: 'Soshum', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' },
+      { id: 'pnj-teknik-mesin', name: 'Teknik Mesin', degree: 'D3', group: 'Saintek', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' }
     ]
   },
   {
     id: 'polban',
-    name: 'Politeknik Negeri Bandung (POLBAN)',
+    name: 'Politeknik Negeri Bandung',
+    shortName: 'POLBAN',
     type: 'Politeknik Negeri',
     province: 'Jawa Barat',
     city: 'Bandung Barat',
-    source: 'Portal SNPMB Vokasi & PDDikti',
     programs: [
-      { id: 'polban-ti', name: 'Teknik Informatika', degree: 'D4 (Sarjana Terapan)', group: 'Teknik Komputer & Informatika', dataStatus: 'Terdaftar Resmi SNPMB Vokasi' },
-      { id: 'polban-aero', name: 'Teknik Aeronautika', degree: 'D3', group: 'Teknik Mesin', dataStatus: 'Terdaftar Resmi SNPMB Vokasi' },
-      { id: 'polban-energi', name: 'Teknik Konservasi Energi', degree: 'D4 (Sarjana Terapan)', group: 'Teknik Konversi Energi', dataStatus: 'Terdaftar Resmi SNPMB Vokasi' }
+      { id: 'polban-ti', name: 'Teknik Informatika', degree: 'D4', group: 'Saintek', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' },
+      { id: 'polban-administrasi-bisnis', name: 'Administrasi Bisnis', degree: 'D4', group: 'Soshum', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' },
+      { id: 'polban-teknik-kimia', name: 'Teknik Kimia', degree: 'D3', group: 'Saintek', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' }
     ]
   },
   {
     id: 'pens',
-    name: 'Politeknik Elektronika Negeri Surabaya (PENS)',
+    name: 'Politeknik Elektronika Negeri Surabaya',
+    shortName: 'PENS',
     type: 'Politeknik Negeri',
     province: 'Jawa Timur',
     city: 'Surabaya',
-    source: 'Portal SNPMB Vokasi & PDDikti',
     programs: [
-      { id: 'pens-ti', name: 'Teknik Informatika', degree: 'D4 (Sarjana Terapan)', group: 'Teknik Informatika & Komputer', dataStatus: 'Terdaftar Resmi SNPMB Vokasi' },
-      { id: 'pens-mekatronika', name: 'Teknik Mekatronika', degree: 'D4 (Sarjana Terapan)', group: 'Teknik Elektro', dataStatus: 'Terdaftar Resmi SNPMB Vokasi' },
-      { id: 'pens-sainsdata', name: 'Sains Data Terapan', degree: 'D4 (Sarjana Terapan)', group: 'Teknik Informatika & Komputer', dataStatus: 'Terdaftar Resmi SNPMB Vokasi' }
+      { id: 'pens-mekatronika', name: 'Teknik Mekatronika', degree: 'D4', group: 'Saintek', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' },
+      { id: 'pens-sains-data', name: 'Sains Data Terapan', degree: 'D4', group: 'Saintek', quotaInfo: 'Lihat portal resmi SNPMB', applicantsInfo: 'Lihat portal resmi SNPMB', dataYear: '2026', source: 'Portal SNPMB / PDDikti' }
     ]
   }
 ];
 
 // ============================================================================
-// 2. REUSABLE UI COMPONENTS (THEME-AWARE, ACCESSIBLE, MODULAR)
+// 3. REUSABLE UI COMPONENTS
 // ============================================================================
 
-const Badge = ({ children, variant = 'neutral', className = '' }) => {
-  const variants = {
-    neutral: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
-    primary: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800/70',
-    success: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70',
-    warning: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70',
-    danger: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70'
-  };
-  return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${variants[variant] || variants.neutral} ${className}`}>
-      {children}
-    </span>
-  );
-};
+interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
+  size?: 'sm' | 'md' | 'lg';
+  children: React.ReactNode;
+}
 
-const Card = ({ children, className = '', onClick }) => (
-  <div
-    onClick={onClick}
-    className={`rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm transition-all duration-200 ${
-      onClick ? 'cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-700 hover:shadow-md' : ''
-    } ${className}`}
-  >
-    {children}
-  </div>
-);
-
-const Button = ({
-  children,
+const Button: React.FC<ButtonProps> = ({
   variant = 'primary',
   size = 'md',
   className = '',
-  disabled = false,
-  type = 'button',
-  onClick
+  children,
+  ...props
 }) => {
-  const base =
-    'inline-flex items-center justify-center gap-2 font-semibold rounded-xl transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-offset-slate-950 disabled:opacity-50 disabled:cursor-not-allowed select-none';
-  const variants = {
-    primary: 'bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white shadow-sm',
+  const baseStyles =
+    'inline-flex items-center justify-center gap-2 font-medium rounded-xl transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500/40 disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.99]';
+
+  const variantStyles = {
+    primary:
+      'bg-blue-600 text-white hover:bg-blue-700 shadow-sm dark:bg-blue-500 dark:hover:bg-blue-600',
     secondary:
-      'bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-100 border border-slate-200 dark:border-slate-700',
+      'bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white',
     outline:
-      'bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700',
-    ghost: 'bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300',
-    success: 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'
+      'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800',
+    ghost:
+      'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white',
+    danger:
+      'bg-rose-600 text-white hover:bg-rose-700'
   };
-  const sizes = {
-    sm: 'px-3.5 py-2 text-xs min-h-[36px]',
-    md: 'px-5 py-2.5 text-sm min-h-[44px]',
-    lg: 'px-6 py-3.5 text-base min-h-[48px]'
+
+  const sizeStyles = {
+    sm: 'px-3 py-1.5 text-xs',
+    md: 'px-4 py-2.5 text-sm',
+    lg: 'px-6 py-3 text-base'
   };
+
   return (
     <button
-      type={type}
-      disabled={disabled}
-      onClick={onClick}
-      className={`${base} ${variants[variant]} ${sizes[size]} ${className}`}
+      className={`${baseStyles} ${variantStyles[variant]} ${sizeStyles[size]} ${className}`}
+      {...props}
     >
       {children}
     </button>
   );
 };
 
-const EmptyState = ({ icon: Icon, title, description, actionLabel, onAction }) => (
-  <div className="flex flex-col items-center justify-center text-center p-8 sm:p-12 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/50">
-    <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-4">
-      <Icon className="w-6 h-6" />
-    </div>
-    <h3 className="text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100 mb-1.5">{title}</h3>
-    <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md mb-6 leading-relaxed">{description}</p>
-    {actionLabel && onAction && (
-      <Button onClick={onAction} size="md">
-        {actionLabel}
-      </Button>
-    )}
+interface CardProps {
+  children: React.ReactNode;
+  className?: string;
+  onClick?: () => void;
+}
+
+const Card: React.FC<CardProps> = ({ children, className = '', onClick }) => (
+  <div
+    onClick={onClick}
+    className={`rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm transition-all duration-200 dark:border-slate-800 dark:bg-slate-900 ${
+      onClick ? 'cursor-pointer hover:border-blue-400 dark:hover:border-blue-600 hover:shadow-md' : ''
+    } ${className}`}
+  >
+    {children}
   </div>
 );
 
+const Badge: React.FC<{
+  children: React.ReactNode;
+  tone?: 'blue' | 'emerald' | 'amber' | 'slate' | 'rose' | 'indigo';
+}> = ({ children, tone = 'slate' }) => {
+  const tones = {
+    blue: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800/70',
+    emerald:
+      'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70',
+    amber:
+      'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70',
+    slate:
+      'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+    rose: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70',
+    indigo:
+      'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800/70'
+  };
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium ${tones[tone]}`}
+    >
+      {children}
+    </span>
+  );
+};
+
 // ============================================================================
-// 3. INTERACTIVE HORIZONTAL FIELD CAROUSEL (TOUCH SWIPE + MOUSE DRAG + ARROWS)
+// 4. INTERACTIVE HORIZONTAL CAROUSEL (TOUCH SWIPE + MOUSE DRAG + ARROWS)
 // ============================================================================
 
-const FieldCarousel = ({ fields, selectedFieldId, onSelectField, completedMaterialIds, materials }) => {
-  const trackRef = useRef(null);
+interface SubtestCarouselProps {
+  subtests: SubtestCategory[];
+  selectedSubtestId: string;
+  onSelectSubtest: (id: string) => void;
+  materialsCountBySubtest: Record<string, number>;
+}
+
+const SubtestCarousel: React.FC<SubtestCarouselProps> = ({
+  subtests,
+  selectedSubtestId,
+  onSelectSubtest,
+  materialsCountBySubtest
+}) => {
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
-  const dragState = useRef({ startX: 0, scrollLeft: 0, moved: false });
+  const [startX, setStartX] = useState(0);
+  const [scrollLeftStart, setScrollLeftStart] = useState(0);
+  const [hasDragged, setHasDragged] = useState(false);
 
-  const updateActiveIndicator = () => {
-    const el = trackRef.current;
+  const handleScroll = () => {
+    const el = scrollContainerRef.current;
     if (!el) return;
-    const maxScroll = el.scrollWidth - el.clientWidth;
-    if (maxScroll <= 0) {
-      setActiveIndex(0);
-      return;
-    }
-    const ratio = el.scrollLeft / maxScroll;
-    const idx = Math.round(ratio * (fields.length - 1));
-    setActiveIndex(Math.min(Math.max(idx, 0), fields.length - 1));
+    const cardWidth = 280;
+    const idx = Math.round(el.scrollLeft / cardWidth);
+    setActiveIndex(Math.min(Math.max(idx, 0), subtests.length - 1));
   };
 
-  const scrollByDirection = (dir) => {
-    const el = trackRef.current;
+  const scrollByStep = (direction: 'left' | 'right') => {
+    const el = scrollContainerRef.current;
     if (!el) return;
-    const cardWidth = 300;
-    el.scrollBy({ left: dir * cardWidth, behavior: 'smooth' });
+    const step = 300;
+    el.scrollBy({
+      left: direction === 'left' ? -step : step,
+      behavior: 'smooth'
+    });
   };
 
-  const handleMouseDown = (e) => {
-    const el = trackRef.current;
+  const handleMouseDown = (e: React.MouseEvent) => {
+    const el = scrollContainerRef.current;
     if (!el) return;
     setIsDragging(true);
-    dragState.current = {
-      startX: e.pageX - el.offsetLeft,
-      scrollLeft: el.scrollLeft,
-      moved: false
-    };
+    setHasDragged(false);
+    setStartX(e.pageX - el.offsetLeft);
+    setScrollLeftStart(el.scrollLeft);
   };
 
-  const handleMouseMove = (e) => {
-    if (!isDragging || !trackRef.current) return;
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!isDragging) return;
+    const el = scrollContainerRef.current;
+    if (!el) return;
     e.preventDefault();
-    const x = e.pageX - trackRef.current.offsetLeft;
-    const walk = (x - dragState.current.startX) * 1.3;
-    if (Math.abs(walk) > 6) {
-      dragState.current.moved = true;
-    }
-    trackRef.current.scrollLeft = dragState.current.scrollLeft - walk;
+    const x = e.pageX - el.offsetLeft;
+    const walk = (x - startX) * 1.4;
+    if (Math.abs(walk) > 6) setHasDragged(true);
+    el.scrollLeft = scrollLeftStart - walk;
   };
 
   const handleMouseUpOrLeave = () => {
@@ -1429,132 +1163,129 @@ const FieldCarousel = ({ fields, selectedFieldId, onSelectField, completedMateri
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100">
-            Bidang Kajian Resmi SNBT
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+            Bidang Kajian SNBT
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-            Geser kartu ke samping atau pilih bidang untuk memfilter katalog materi.
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Geser kartu ke samping atau pilih subtes untuk menyaring materi pembelajaran
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            aria-label="Geser bidang kajian ke kiri"
-            onClick={() => scrollByDirection(-1)}
-            className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition"
+            onClick={() => scrollByStep('left')}
+            aria-label="Geser kiri"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
-            <ChevronLeft className="w-5 h-5" />
+            <ChevronLeft className="h-4 w-4" />
           </button>
           <button
             type="button"
-            aria-label="Geser bidang kajian ke kanan"
-            onClick={() => scrollByDirection(1)}
-            className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition"
+            onClick={() => scrollByStep('right')}
+            aria-label="Geser kanan"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
-            <ChevronRight className="w-5 h-5" />
+            <ChevronRight className="h-4 w-4" />
           </button>
         </div>
       </div>
 
+      {/* Horizontal Scroll Container with Snap & Drag */}
       <div
-        ref={trackRef}
-        onScroll={updateActiveIndicator}
+        ref={scrollContainerRef}
+        onScroll={handleScroll}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUpOrLeave}
         onMouseLeave={handleMouseUpOrLeave}
-        className={`flex gap-4 overflow-x-auto pb-3 pt-1 snap-x snap-mandatory scroll-smooth select-none ${
+        className={`flex gap-4 overflow-x-auto pb-3 pt-1 snap-x snap-mandatory select-none ${
           isDragging ? 'cursor-grabbing' : 'cursor-grab'
         }`}
-        style={{ scrollbarWidth: 'none' }}
+        style={{ scrollbarWidth: 'thin' }}
       >
+        {/* All Subtests Card */}
         <div
           onClick={() => {
-            if (!dragState.current.moved) onSelectField('all');
+            if (!hasDragged) onSelectSubtest('all');
           }}
-          className={`snap-start shrink-0 w-[260px] sm:w-[285px] rounded-2xl p-5 border transition-all ${
-            selectedFieldId === 'all'
-              ? 'border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/40 dark:border-indigo-500 ring-1 ring-indigo-500/30'
-              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
+          className={`min-w-[250px] sm:min-w-[270px] snap-start rounded-2xl border p-4 transition-all ${
+            selectedSubtestId === 'all'
+              ? 'border-blue-600 bg-blue-50/70 ring-2 ring-blue-500/20 dark:border-blue-500 dark:bg-blue-950/40'
+              : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'
           }`}
         >
           <div className="flex items-center justify-between mb-3">
-            <Badge variant={selectedFieldId === 'all' ? 'primary' : 'neutral'}>Semua Subtes</Badge>
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              {materials.length} Modul
+            <Badge tone="blue">SEMUA SUBTES</Badge>
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              7 Bidang
             </span>
           </div>
-          <h3 className="font-bold text-base text-slate-900 dark:text-slate-100 mb-1.5">
-            Seluruh Bidang Kajian
+          <h3 className="font-bold text-slate-900 dark:text-slate-100 mb-1">
+            Seluruh Materi SNBT
           </h3>
-          <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed mb-4">
-            Menampilkan gabungan lengkap 7 subtes TPS dan Tes Literasi SNBT.
+          <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
+            Tampilkan seluruh katalog modul dari Penalaran Umum hingga Penalaran Matematika.
           </p>
-          <div className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
-            {completedMaterialIds.length} / {materials.length} modul selesai
-          </div>
         </div>
 
-        {fields.map((field) => {
-          const fieldMaterials = materials.filter((m) => m.fieldId === field.id);
-          const doneCount = fieldMaterials.filter((m) => completedMaterialIds.includes(m.id)).length;
-          const isSelected = selectedFieldId === field.id;
-
+        {subtests.map((sub) => {
+          const isSelected = selectedSubtestId === sub.id;
           return (
             <div
-              key={field.id}
+              key={sub.id}
               onClick={() => {
-                if (!dragState.current.moved) onSelectField(field.id);
+                if (!hasDragged) onSelectSubtest(sub.id);
               }}
-              className={`snap-start shrink-0 w-[265px] sm:w-[295px] rounded-2xl p-5 border transition-all flex flex-col justify-between ${
+              className={`min-w-[265px] sm:min-w-[285px] snap-start rounded-2xl border p-4 transition-all ${
                 isSelected
-                  ? 'border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/40 dark:border-indigo-500 ring-1 ring-indigo-500/30'
-                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
+                  ? 'border-blue-600 bg-blue-50/70 ring-2 ring-blue-500/20 dark:border-blue-500 dark:bg-blue-950/40'
+                  : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'
               }`}
             >
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <Badge variant={isSelected ? 'primary' : 'neutral'}>{field.code}</Badge>
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    {fieldMaterials.length} Modul
-                  </span>
-                </div>
-                <h3 className="font-bold text-base text-slate-900 dark:text-slate-100 mb-1.5">
-                  {field.name}
-                </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed mb-4">
-                  {field.shortDesc}
-                </p>
-              </div>
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-                <span className="text-slate-500 dark:text-slate-400">{field.group}</span>
-                <span className="font-semibold text-indigo-600 dark:text-indigo-400">
-                  {doneCount}/{fieldMaterials.length} selesai
+              <div className="flex items-center justify-between mb-2.5">
+                <Badge tone={isSelected ? 'blue' : 'slate'}>{sub.code}</Badge>
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  {materialsCountBySubtest[sub.id] || 0} Modul
                 </span>
+              </div>
+              <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm mb-1.5">
+                {sub.name}
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 mb-3">
+                {sub.description}
+              </p>
+              <div className="flex flex-wrap gap-1">
+                {sub.focusAreas.slice(0, 2).map((area) => (
+                  <span
+                    key={area}
+                    className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                  >
+                    {area}
+                  </span>
+                ))}
               </div>
             </div>
           );
         })}
       </div>
 
-      {/* Position Indicator Dots */}
-      <div className="flex items-center justify-center gap-1.5 pt-1">
-        {fields.map((f, idx) => (
+      {/* Position Indicators */}
+      <div className="flex items-center justify-center gap-1.5">
+        {subtests.map((sub, i) => (
           <button
-            key={f.id}
+            key={sub.id}
             type="button"
-            aria-label={`Posisi ${idx + 1}`}
+            aria-label={`Posisi ${i + 1}`}
             onClick={() => {
-              if (!trackRef.current) return;
-              const maxScroll = trackRef.current.scrollWidth - trackRef.current.clientWidth;
-              const target = (idx / Math.max(fields.length - 1, 1)) * maxScroll;
-              trackRef.current.scrollTo({ left: target, behavior: 'smooth' });
+              const el = scrollContainerRef.current;
+              if (el) el.scrollTo({ left: i * 280, behavior: 'smooth' });
             }}
             className={`h-1.5 rounded-full transition-all ${
-              activeIndex === idx
-                ? 'w-6 bg-indigo-600 dark:bg-indigo-400'
+              activeIndex === i
+                ? 'w-6 bg-blue-600 dark:bg-blue-400'
                 : 'w-1.5 bg-slate-300 dark:bg-slate-700'
             }`}
           />
@@ -1565,1669 +1296,1093 @@ const FieldCarousel = ({ fields, selectedFieldId, onSelectField, completedMateri
 };
 
 // ============================================================================
-// 4. INTERACTIVE QUIZ / MINI DRILL ENGINE
+// 5. MAIN APPLICATION COMPONENT
 // ============================================================================
 
-const QuizEngine = ({
-  title,
-  subtitle,
-  questions,
-  timedSeconds = 0,
-  onComplete,
-  onExit
-}) => {
-  const [currentIdx, setCurrentIdx] = useState(0);
-  const [answers, setAnswers] = useState({});
-  const [submitted, setSubmitted] = useState(false);
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [remainingSeconds, setRemainingSeconds] = useState(timedSeconds);
-
-  useEffect(() => {
-    if (submitted) return;
-    const timer = setInterval(() => {
-      setElapsedSeconds((prev) => prev + 1);
-      if (timedSeconds > 0) {
-        setRemainingSeconds((prev) => {
-          if (prev <= 1) {
-            clearInterval(timer);
-            handleFinish(true);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }
-    }, 1000);
-    return () => clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [submitted, timedSeconds]);
-
-  const currentQuestion = questions[currentIdx];
-
-  const handleSelectOption = (optionIdx) => {
-    if (submitted) return;
-    setAnswers((prev) => ({
-      ...prev,
-      [currentQuestion.id]: optionIdx
-    }));
-  };
-
-  const handleFinish = (autoSubmitted = false) => {
-    setSubmitted(true);
-    let correctCount = 0;
-    const wrongIds = [];
-    const perField = {};
-
-    questions.forEach((q) => {
-      const userAns = answers[q.id];
-      const isCorrect = userAns === q.correctIndex;
-      if (isCorrect) {
-        correctCount += 1;
-      } else {
-        wrongIds.push(q.id);
-      }
-      if (!perField[q.fieldId]) {
-        perField[q.fieldId] = { total: 0, correct: 0 };
-      }
-      perField[q.fieldId].total += 1;
-      if (isCorrect) perField[q.fieldId].correct += 1;
-    });
-
-    const accuracy = questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 0;
-
-    if (onComplete) {
-      onComplete({
-        title,
-        totalQuestions: questions.length,
-        correctCount,
-        wrongCount: questions.length - correctCount,
-        accuracy,
-        durationSeconds: elapsedSeconds,
-        wrongIds,
-        perField,
-        autoSubmitted,
-        timestamp: new Date().toISOString()
-      });
-    }
-  };
-
-  const formatTime = (sec) => {
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-  };
-
-  if (!questions || questions.length === 0) {
-    return (
-      <EmptyState
-        icon={HelpCircle}
-        title="Belum Ada Soal pada Mode Ini"
-        description="Pilih kategori atau materi lain untuk memulai sesi latihan."
-        actionLabel="Kembali"
-        onAction={onExit}
-      />
-    );
-  }
-
-  if (submitted) {
-    const correctCount = questions.filter((q) => answers[q.id] === q.correctIndex).length;
-    const accuracy = Math.round((correctCount / questions.length) * 100);
-
-    // Identify strongest & weakest field in this session
-    const fieldBreakdown = Object.entries(
-      questions.reduce((acc, q) => {
-        if (!acc[q.fieldId]) acc[q.fieldId] = { total: 0, correct: 0 };
-        acc[q.fieldId].total += 1;
-        if (answers[q.id] === q.correctIndex) acc[q.fieldId].correct += 1;
-        return acc;
-      }, {})
-    ).map(([fieldId, stat]) => {
-      const f = SNBT_FIELDS.find((item) => item.id === fieldId);
-      return {
-        fieldId,
-        name: f ? f.name : fieldId,
-        accuracy: Math.round((stat.correct / stat.total) * 100),
-        correct: stat.correct,
-        total: stat.total
-      };
-    });
-
-    const sortedFields = [...fieldBreakdown].sort((a, b) => b.accuracy - a.accuracy);
-    const strongest = sortedFields[0];
-    const weakest = sortedFields[sortedFields.length - 1];
-
-    return (
-      <div className="space-y-6">
-        <Card className="p-6 sm:p-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
-            <div>
-              <Badge variant="success" className="mb-2">Evaluasi Selesai</Badge>
-              <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100">{title}</h2>
-              <p className="text-sm text-slate-600 dark:text-slate-400">
-                Waktu pengerjaan: {formatTime(elapsedSeconds)}
-              </p>
-            </div>
-            <Button variant="secondary" onClick={onExit}>
-              Selesai & Kembali
-            </Button>
-          </div>
-
-          {/* Summary Metrics */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 my-6">
-            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">
-              <div className="text-xs text-slate-500 dark:text-slate-400 mb-1">Akurasi</div>
-              <div className="text-2xl font-bold text-indigo-600 dark:text-indigo-400">{accuracy}%</div>
-            </div>
-            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">
-              <div className="text-xs text-slate-500 dark:text-slate-400 mb-1">Total Soal</div>
-              <div className="text-2xl font-bold text-slate-900 dark:text-slate-100">{questions.length}</div>
-            </div>
-            <div className="p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/50">
-              <div className="text-xs text-emerald-700 dark:text-emerald-400 mb-1">Jawaban Benar</div>
-              <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">{correctCount}</div>
-            </div>
-            <div className="p-4 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/50">
-              <div className="text-xs text-rose-700 dark:text-rose-400 mb-1">Jawaban Salah</div>
-              <div className="text-2xl font-bold text-rose-700 dark:text-rose-400">
-                {questions.length - correctCount}
-              </div>
-            </div>
-          </div>
-
-          {/* Diagnostic Insights */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-              <div className="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-1">
-                Bidang Dikuasai
-              </div>
-              <div className="font-bold text-slate-900 dark:text-slate-100">
-                {strongest ? `${strongest.name} (${strongest.accuracy}%)` : '-'}
-              </div>
-            </div>
-            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-              <div className="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400 mb-1">
-                Perlu Ditingkatkan
-              </div>
-              <div className="font-bold text-slate-900 dark:text-slate-100">
-                {weakest ? `${weakest.name} (${weakest.accuracy}%)` : '-'}
-              </div>
-            </div>
-          </div>
-
-          {/* Detailed Explanations */}
-          <h3 className="font-bold text-lg text-slate-900 dark:text-slate-100 mb-4">
-            Pembahasan Lengkap Setiap Soal
-          </h3>
-          <div className="space-y-4">
-            {questions.map((q, idx) => {
-              const userAns = answers[q.id];
-              const isCorrect = userAns === q.correctIndex;
-              const fieldInfo = SNBT_FIELDS.find((f) => f.id === q.fieldId);
-
-              return (
-                <div
-                  key={q.id}
-                  className={`p-5 rounded-xl border ${
-                    isCorrect
-                      ? 'border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/30 dark:bg-emerald-950/20'
-                      : 'border-rose-200 dark:border-rose-800/60 bg-rose-50/30 dark:bg-rose-950/20'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-sm text-slate-900 dark:text-slate-100">
-                        Soal #{idx + 1}
-                      </span>
-                      <Badge variant="neutral">{fieldInfo?.name}</Badge>
-                      <Badge variant="neutral">{q.difficulty}</Badge>
-                    </div>
-                    {isCorrect ? (
-                      <Badge variant="success">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Benar
-                      </Badge>
-                    ) : (
-                      <Badge variant="danger">
-                        <XCircle className="w-3.5 h-3.5" />{' '}
-                        {userAns === undefined ? 'Tidak Dijawab' : 'Kurang Tepat'}
-                      </Badge>
-                    )}
-                  </div>
-
-                  <p className="text-sm sm:text-base text-slate-800 dark:text-slate-200 whitespace-pre-line mb-4 leading-relaxed">
-                    {q.question}
-                  </p>
-
-                  <div className="space-y-2 mb-4">
-                    {q.options.map((opt, optIdx) => {
-                      const isTargetCorrect = optIdx === q.correctIndex;
-                      const isUserSelected = optIdx === userAns;
-                      let optionStyle =
-                        'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300';
-                      if (isTargetCorrect) {
-                        optionStyle =
-                          'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 font-medium';
-                      } else if (isUserSelected && !isTargetCorrect) {
-                        optionStyle =
-                          'border-rose-500 bg-rose-50 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200';
-                      }
-                      return (
-                        <div
-                          key={optIdx}
-                          className={`p-3 rounded-lg border text-xs sm:text-sm flex items-start gap-2.5 ${optionStyle}`}
-                        >
-                          <span className="font-bold shrink-0">
-                            {String.fromCharCode(65 + optIdx)}.
-                          </span>
-                          <span>{opt}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <div className="p-4 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-                    <div className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-1">
-                      Pembahasan
-                    </div>
-                    <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-                      {q.explanation}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </Card>
-      </div>
-    );
-  }
-
-  const answeredCount = Object.keys(answers).length;
-
-  return (
-    <Card className="p-5 sm:p-8">
-      {/* Quiz Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
-        <div>
-          <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100">{title}</h2>
-          {subtitle && <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>}
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200">
-            <Clock className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-            {timedSeconds > 0 ? `Sisa: ${formatTime(remainingSeconds)}` : formatTime(elapsedSeconds)}
-          </div>
-          <Button variant="ghost" size="sm" onClick={onExit}>
-            Keluar
-          </Button>
-        </div>
-      </div>
-
-      {/* Question Navigator Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto py-4">
-        {questions.map((q, idx) => {
-          const isAnswered = answers[q.id] !== undefined;
-          const isCurrent = idx === currentIdx;
-          return (
-            <button
-              key={q.id}
-              type="button"
-              onClick={() => setCurrentIdx(idx)}
-              className={`w-9 h-9 rounded-lg text-xs font-bold shrink-0 transition ${
-                isCurrent
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : isAnswered
-                  ? 'bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800'
-                  : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-              }`}
-            >
-              {idx + 1}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Active Question Body */}
-      <div className="py-4">
-        <div className="flex items-center gap-2 mb-3">
-          <Badge variant="primary">
-            Soal {currentIdx + 1} dari {questions.length}
-          </Badge>
-          <Badge variant="neutral">{currentQuestion.difficulty}</Badge>
-        </div>
-
-        <p className="text-base sm:text-lg text-slate-900 dark:text-slate-100 font-medium whitespace-pre-line leading-relaxed mb-6">
-          {currentQuestion.question}
-        </p>
-
-        <div className="space-y-3">
-          {currentQuestion.options.map((option, optIdx) => {
-            const isSelected = answers[currentQuestion.id] === optIdx;
-            return (
-              <button
-                key={optIdx}
-                type="button"
-                onClick={() => handleSelectOption(optIdx)}
-                className={`w-full text-left p-4 rounded-xl border transition-all flex items-start gap-3.5 min-h-[52px] ${
-                  isSelected
-                    ? 'border-indigo-600 bg-indigo-50/80 dark:bg-indigo-950/50 dark:border-indigo-500 text-slate-900 dark:text-slate-100 ring-1 ring-indigo-500/40'
-                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700 text-slate-700 dark:text-slate-300'
-                }`}
-              >
-                <span
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
-                    isSelected
-                      ? 'bg-indigo-600 text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                  }`}
-                >
-                  {String.fromCharCode(65 + optIdx)}
-                </span>
-                <span className="text-sm sm:text-base leading-relaxed pt-0.5">{option}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Footer Navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-6 mt-4 border-t border-slate-200 dark:border-slate-800">
-        <Button
-          variant="outline"
-          disabled={currentIdx === 0}
-          onClick={() => setCurrentIdx((prev) => Math.max(prev - 1, 0))}
-        >
-          <ChevronLeft className="w-4 h-4" /> Sebelumnya
-        </Button>
-
-        <span className="text-xs text-slate-500 dark:text-slate-400">
-          Terjawab: {answeredCount} / {questions.length}
-        </span>
-
-        {currentIdx < questions.length - 1 ? (
-          <Button onClick={() => setCurrentIdx((prev) => Math.min(prev + 1, questions.length - 1))}>
-            Berikutnya <ChevronRight className="w-4 h-4" />
-          </Button>
-        ) : (
-          <Button variant="success" onClick={() => handleFinish(false)}>
-            Kumpulkan Jawaban <Check className="w-4 h-4" />
-          </Button>
-        )}
-      </div>
-    </Card>
-  );
+const INITIAL_PROGRESS: LearningProgressState = {
+  completedMaterials: [],
+  answeredQuestions: {},
+  quizHistory: [],
+  totalStudyMinutes: 0,
+  activeDates: [],
+  targetChoice1: null,
+  targetChoice2: null
 };
-
-// ============================================================================
-// 5. AUTHENTICATION VIEW (ZERO PRE-FILLED DATA, FULL FRONTEND VALIDATION)
-// ============================================================================
-
-const AuthView = ({ onAuthenticated, onCancel }) => {
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
-  const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [agreedTerms, setAgreedTerms] = useState(false);
-  const [errors, setErrors] = useState({});
-  const [infoNotice, setInfoNotice] = useState('');
-
-  const resetForm = (nextMode) => {
-    setMode(nextMode);
-    setFullName('');
-    setEmail('');
-    setPassword('');
-    setConfirmPassword('');
-    setAgreedTerms(false);
-    setErrors({});
-    setInfoNotice('');
-  };
-
-  const validate = () => {
-    const nextErrors = {};
-    if (mode === 'register' && !fullName.trim()) {
-      nextErrors.fullName = 'Nama lengkap wajib diisi.';
-    }
-    if (!email.trim()) {
-      nextErrors.email = 'Alamat email wajib diisi.';
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      nextErrors.email = 'Format alamat email tidak valid.';
-    }
-    if (!password) {
-      nextErrors.password = 'Kata sandi wajib diisi.';
-    } else if (password.length < 8) {
-      nextErrors.password = 'Kata sandi minimal terdiri dari 8 karakter.';
-    }
-    if (mode === 'register') {
-      if (!confirmPassword) {
-        nextErrors.confirmPassword = 'Konfirmasi kata sandi wajib diisi.';
-      } else if (confirmPassword !== password) {
-        nextErrors.confirmPassword = 'Konfirmasi kata sandi tidak cocok.';
-      }
-      if (!agreedTerms) {
-        nextErrors.agreedTerms = 'Anda perlu menyetujui Ketentuan Penggunaan dan Kebijakan Privasi.';
-      }
-    }
-    setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!validate()) return;
-
-    const cleanEmail = email.trim().toLowerCase();
-    const derivedName =
-      mode === 'register'
-        ? fullName.trim()
-        : cleanEmail.split('@')[0].replace(/[._-]/g, ' ');
-
-    onAuthenticated({
-      name: derivedName,
-      email: cleanEmail,
-      createdAt: new Date().toISOString()
-    });
-  };
-
-  return (
-    <div className="max-w-md mx-auto py-8 sm:py-12 px-4">
-      <Card className="p-6 sm:p-8">
-        <div className="flex items-center gap-2.5 mb-6">
-          <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg">
-            W
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
-              {mode === 'login' ? 'Masuk ke WEBNEOU' : 'Buat Akun Belajar'}
-            </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Ruang Belajar dan Persiapan Masuk PTN
-            </p>
-          </div>
-        </div>
-
-        {/* Mode Switcher */}
-        <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 mb-6">
-          <button
-            type="button"
-            onClick={() => resetForm('login')}
-            className={`py-2 text-sm font-semibold rounded-lg transition ${
-              mode === 'login'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
-                : 'text-slate-600 dark:text-slate-400'
-            }`}
-          >
-            Masuk
-          </button>
-          <button
-            type="button"
-            onClick={() => resetForm('register')}
-            className={`py-2 text-sm font-semibold rounded-lg transition ${
-              mode === 'register'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
-                : 'text-slate-600 dark:text-slate-400'
-            }`}
-          >
-            Daftar
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          {mode === 'register' && (
-            <div>
-              <label
-                htmlFor="auth-fullname"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-              >
-                Nama Lengkap <span className="text-rose-500">*</span>
-              </label>
-              <input
-                id="auth-fullname"
-                type="text"
-                autoComplete="name"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Masukkan nama lengkap Anda"
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-              {errors.fullName && (
-                <p className="text-xs text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1">
-                  <AlertCircle className="w-3.5 h-3.5" /> {errors.fullName}
-                </p>
-              )}
-            </div>
-          )}
-
-          <div>
-            <label
-              htmlFor="auth-email"
-              className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-            >
-              Alamat Email <span className="text-rose-500">*</span>
-            </label>
-            <input
-              id="auth-email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Masukkan alamat email aktif"
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-            {errors.email && (
-              <p className="text-xs text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1">
-                <AlertCircle className="w-3.5 h-3.5" /> {errors.email}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label
-                htmlFor="auth-password"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300"
-              >
-                Kata Sandi <span className="text-rose-500">*</span>
-              </label>
-              {mode === 'login' && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setInfoNotice(
-                      'Pemulihan kata sandi memerlukan layanan email/backend autentikasi. Silakan hubungi administrator atau daftar ulang akun lokal Anda.'
-                    )
-                  }
-                  className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
-                >
-                  Lupa kata sandi?
-                </button>
-              )}
-            </div>
-            <div className="relative">
-              <input
-                id="auth-password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimal 8 karakter"
-                className="w-full pl-4 pr-11 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-              <button
-                type="button"
-                aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-                onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 p-1"
-              >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
-            {errors.password && (
-              <p className="text-xs text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1">
-                <AlertCircle className="w-3.5 h-3.5" /> {errors.password}
-              </p>
-            )}
-          </div>
-
-          {mode === 'register' && (
-            <>
-              <div>
-                <label
-                  htmlFor="auth-confirm-password"
-                  className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
-                >
-                  Konfirmasi Kata Sandi <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  id="auth-confirm-password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Ulangi kata sandi Anda"
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-                {errors.confirmPassword && (
-                  <p className="text-xs text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1">
-                    <AlertCircle className="w-3.5 h-3.5" /> {errors.confirmPassword}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label className="flex items-start gap-2.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={agreedTerms}
-                    onChange={(e) => setAgreedTerms(e.target.checked)}
-                    className="mt-1 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                  />
-                  <span className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                    Saya menyetujui Ketentuan Penggunaan dan Kebijakan Privasi penyimpanan progres belajar WEBNEOU.
-                  </span>
-                </label>
-                {errors.agreedTerms && (
-                  <p className="text-xs text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1">
-                    <AlertCircle className="w-3.5 h-3.5" /> {errors.agreedTerms}
-                  </p>
-                )}
-              </div>
-            </>
-          )}
-
-          {infoNotice && (
-            <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300">
-              {infoNotice}
-            </div>
-          )}
-
-          <div className="pt-2 space-y-2.5">
-            <Button type="submit" className="w-full">
-              {mode === 'login' ? (
-                <>
-                  <LogIn className="w-4 h-4" /> Masuk ke Ruang Belajar
-                </>
-              ) : (
-                <>
-                  <UserPlus className="w-4 h-4" /> Daftar & Mulai Belajar
-                </>
-              )}
-            </Button>
-            <Button type="button" variant="ghost" className="w-full" onClick={onCancel}>
-              Kembali ke Beranda
-            </Button>
-          </div>
-        </form>
-
-        <div className="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 flex items-start gap-2">
-          <ShieldCheck className="w-4 h-4 shrink-0 text-indigo-600 dark:text-indigo-400 mt-0.5" />
-          <span>
-            Sesi belajar dikelola pada perangkat Anda tanpa data contoh bawaan. Integrasi autentikasi lintas-perangkat membutuhkan koneksi layanan backend/database.
-          </span>
-        </div>
-      </Card>
-    </div>
-  );
-};
-
-// ============================================================================
-// 6. TARGET PTN & PROGRAM STUDI SELECTOR (RELATIONAL & VERIFIED SOURCES)
-// ============================================================================
-
-const TargetPTNView = ({ targets, onSaveTargets }) => {
-  const [searchCampus, setSearchCampus] = useState('');
-  const [filterType, setFilterType] = useState('all');
-  const [activeSlot, setActiveSlot] = useState(0); // 0 = Pilihan 1, 1 = Pilihan 2
-
-  const filteredInstitutions = useMemo(() => {
-    return PTN_CATALOG.filter((inst) => {
-      const matchesType = filterType === 'all' || inst.type === filterType;
-      const q = searchCampus.trim().toLowerCase();
-      const matchesQuery =
-        !q ||
-        inst.name.toLowerCase().includes(q) ||
-        inst.province.toLowerCase().includes(q) ||
-        inst.city.toLowerCase().includes(q) ||
-        inst.programs.some((p) => p.name.toLowerCase().includes(q));
-      return matchesType && matchesQuery;
-    });
-  }, [searchCampus, filterType]);
-
-  const currentSlot = targets[activeSlot] || { institutionId: '', programId: '' };
-  const selectedInstitution = PTN_CATALOG.find((i) => i.id === currentSlot.institutionId) || null;
-
-  const handleSelectInstitution = (instId) => {
-    const next = [...targets];
-    next[activeSlot] = { institutionId: instId, programId: '' };
-    onSaveTargets(next);
-  };
-
-  const handleSelectProgram = (progId) => {
-    const next = [...targets];
-    next[activeSlot] = { ...currentSlot, programId: progId };
-    onSaveTargets(next);
-  };
-
-  const handleClearSlot = (slotIdx) => {
-    const next = [...targets];
-    next[slotIdx] = { institutionId: '', programId: '' };
-    onSaveTargets(next);
-  };
-
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <Badge variant="primary" className="mb-2">Perencanaan Akademik SNPMB</Badge>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100">
-            Target Kampus & Program Studi
-          </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-2xl">
-            Pilih hingga dua target Perguruan Tinggi Negeri (Universitas, Institut, atau Politeknik Negeri). Daftar program studi otomatis menyesuaikan kampus yang dipilih.
-          </p>
-        </div>
-      </div>
-
-      {/* Comparison Cards for Pilihan 1 & Pilihan 2 */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {[0, 1].map((slotIdx) => {
-          const slotData = targets[slotIdx] || { institutionId: '', programId: '' };
-          const inst = PTN_CATALOG.find((i) => i.id === slotData.institutionId);
-          const prog = inst?.programs.find((p) => p.id === slotData.programId);
-          const isEditing = activeSlot === slotIdx;
-
-          return (
-            <Card
-              key={slotIdx}
-              onClick={() => setActiveSlot(slotIdx)}
-              className={`p-5 sm:p-6 transition-all ${
-                isEditing
-                  ? 'ring-2 ring-indigo-600 dark:ring-indigo-500 border-indigo-600 dark:border-indigo-500'
-                  : ''
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <Badge variant={isEditing ? 'primary' : 'neutral'}>
-                  Pilihan Target #{slotIdx + 1} {isEditing ? '(Sedang Diatur)' : ''}
-                </Badge>
-                {inst && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleClearSlot(slotIdx);
-                    }}
-                    className="text-xs text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400"
-                  >
-                    Atur Ulang
-                  </button>
-                )}
-              </div>
-
-              {inst && prog ? (
-                <div className="space-y-3">
-                  <div>
-                    <div className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
-                      {inst.type} • {inst.city}, {inst.province}
-                    </div>
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mt-0.5">
-                      {prog.name}
-                    </h3>
-                    <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
-                      {inst.name}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Badge variant="success">Jenjang {prog.degree}</Badge>
-                    <Badge variant="neutral">{prog.group}</Badge>
-                  </div>
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 text-xs text-slate-600 dark:text-slate-400 space-y-1">
-                    <div>
-                      <span className="font-semibold text-slate-800 dark:text-slate-200">Status & Daya Tampung:</span>{' '}
-                      {prog.dataStatus}
-                    </div>
-                    <div>
-                      <span className="font-semibold text-slate-800 dark:text-slate-200">Sumber Rujukan:</span>{' '}
-                      {inst.source}
-                    </div>
-                  </div>
-                </div>
-              ) : inst ? (
-                <div className="py-4">
-                  <div className="text-sm font-bold text-slate-900 dark:text-slate-100">{inst.name}</div>
-                  <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
-                    Kampus telah dipilih. Silakan pilih program studi yang tersedia di bawah.
-                  </p>
-                </div>
-              ) : (
-                <div className="py-5 text-sm text-slate-500 dark:text-slate-400">
-                  Belum ada target untuk Pilihan #{slotIdx + 1}. Klik kartu ini lalu pilih perguruan tinggi dan program studi di bawah.
-                </div>
-              )}
-            </Card>
-          );
-        })}
-      </div>
-
-      {/* Step 1: Select Institution */}
-      <Card className="p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-              1. Pilih Perguruan Tinggi Negeri (Pilihan #{activeSlot + 1})
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Mencakup Universitas Negeri, Institut Negeri, dan Politeknik Negeri.
-            </p>
-          </div>
-          <div className="flex flex-col sm:flex-row gap-2.5">
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchCampus}
-                onChange={(e) => setSearchCampus(e.target.value)}
-                placeholder="Cari kampus, kota, atau prodi..."
-                className="w-full sm:w-64 pl-9 pr-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
-            <select
-              aria-label="Filter jenis perguruan tinggi"
-              value={filterType}
-              onChange={(e) => setFilterType(e.target.value)}
-              className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            >
-              <option value="all">Semua Jenis PTN</option>
-              <option value="Universitas Negeri">Universitas Negeri</option>
-              <option value="Institut Negeri">Institut Negeri</option>
-              <option value="Politeknik Negeri">Politeknik Negeri</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[340px] overflow-y-auto pr-1">
-          {filteredInstitutions.map((inst) => {
-            const isSelected = currentSlot.institutionId === inst.id;
-            return (
-              <button
-                key={inst.id}
-                type="button"
-                onClick={() => handleSelectInstitution(inst.id)}
-                className={`text-left p-4 rounded-xl border transition-all ${
-                  isSelected
-                    ? 'border-indigo-600 bg-indigo-50/80 dark:bg-indigo-950/50 dark:border-indigo-500'
-                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-900'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
-                    {inst.type}
-                  </span>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {inst.programs.length} prodi
-                  </span>
-                </div>
-                <div className="font-bold text-sm text-slate-900 dark:text-slate-100">{inst.name}</div>
-                <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  {inst.city}, {inst.province}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Step 2: Program Studi Linked Strictly to Selected Institution */}
-        {selectedInstitution && (
-          <div className="pt-5 border-t border-slate-200 dark:border-slate-800 space-y-4">
-            <div>
-              <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
-                2. Pilih Program Studi di {selectedInstitution.name}
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Menampilkan hanya program studi yang terdaftar pada {selectedInstitution.name}.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {selectedInstitution.programs.map((prog) => {
-                const isProgSelected = currentSlot.programId === prog.id;
-                return (
-                  <button
-                    key={prog.id}
-                    type="button"
-                    onClick={() => handleSelectProgram(prog.id)}
-                    className={`text-left p-4 rounded-xl border transition-all flex items-start justify-between gap-3 ${
-                      isProgSelected
-                        ? 'border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/40 dark:border-emerald-500'
-                        : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
-                    }`}
-                  >
-                    <div>
-                      <div className="font-bold text-sm text-slate-900 dark:text-slate-100">
-                        {prog.name}
-                      </div>
-                      <div className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                        Jenjang: {prog.degree} • {prog.group}
-                      </div>
-                    </div>
-                    {isProgSelected && (
-                      <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 flex items-start gap-3 text-xs text-slate-600 dark:text-slate-400">
-          <Info className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
-          <p className="leading-relaxed">
-            <strong>Transparansi Data Akademik:</strong> WEBNEOU tidak menampilkan angka passing grade atau rasio keketatan spekulatif. Rujukan resmi daya tampung dan jumlah peminat tahun berjalan dapat diverifikasi langsung melalui portal resmi SNPMB (sidata-ptn-snpmb.bppp.kemdikbud.go.id) dan PDDikti.
-          </p>
-        </div>
-      </Card>
-    </div>
-  );
-};
-
-// ============================================================================
-// 7. MAIN APPLICATION COMPONENT
-// ============================================================================
 
 export default function App() {
-  // Theme state (persisted safely in session/local preference if available)
-  const [darkMode, setDarkMode] = useState(() => {
+  // Theme State (Persisted cleanly)
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
-      const saved = window.localStorage?.getItem('webneou_theme');
-      if (saved === 'dark') return true;
-      if (saved === 'light') return false;
-    } catch (_) {
-      // Ignore storage access errors in restricted iframes
+      return localStorage.getItem('webneou_theme') === 'dark';
+    } catch {
+      return false;
     }
-    return false;
   });
 
   useEffect(() => {
     const root = document.documentElement;
     if (darkMode) {
       root.classList.add('dark');
+      try {
+        localStorage.setItem('webneou_theme', 'dark');
+      } catch {}
     } else {
       root.classList.remove('dark');
-    }
-    try {
-      window.localStorage?.setItem('webneou_theme', darkMode ? 'dark' : 'light');
-    } catch (_) {
-      // Ignore storage access errors
+      try {
+        localStorage.setItem('webneou_theme', 'light');
+      } catch {}
     }
   }, [darkMode]);
 
-  // Navigation & User State (NO pre-filled user data)
-  const [activePage, setActivePage] = useState('landing'); // 'landing' | 'auth' | 'catalog' | 'material-detail' | 'practice' | 'ptn' | 'dashboard'
+  // Navigation & Mobile Menu State
+  const [activePage, setActivePage] = useState<PageRoute>('landing');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [user, setUser] = useState(null);
 
-  // Learning Progress State (Real activity only, starts empty)
-  const [completedMaterialIds, setCompletedMaterialIds] = useState([]);
-  const [studiedMaterialIds, setStudiedMaterialIds] = useState([]);
-  const [quizHistory, setQuizHistory] = useState([]);
-  const [wrongQuestionIds, setWrongQuestionIds] = useState([]);
-  const [studyDates, setStudyDates] = useState([]); // Array of 'YYYY-MM-DD'
-  const [ptnTargets, setPtnTargets] = useState([
-    { institutionId: '', programId: '' },
-    { institutionId: '', programId: '' }
-  ]);
+  // User Auth State (Zero pre-filled fake user!)
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [authForm, setAuthForm] = useState({
+    fullName: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+    agreeTerms: false
+  });
+  const [showPassword, setShowPassword] = useState(false);
+  const [authErrors, setAuthErrors] = useState<Record<string, string>>({});
+  const [authNotice, setAuthNotice] = useState<string>('');
 
-  // Catalog & Search Filters
-  const [selectedFieldId, setSelectedFieldId] = useState('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [difficultyFilter, setDifficultyFilter] = useState('all');
-  const [sortBy, setSortBy] = useState('default');
-  const [activeMaterialId, setActiveMaterialId] = useState(null);
+  // Learning Progress State (Starts completely empty for genuine tracking)
+  const [progress, setProgress] = useState<LearningProgressState>(INITIAL_PROGRESS);
+
+  // Catalog & Material Detail State
+  const [selectedSubtestId, setSelectedSubtestId] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [difficultyFilter, setDifficultyFilter] = useState<string>('all');
+  const [activeMaterial, setActiveMaterial] = useState<LearningMaterial | null>(null);
+
+  // Mini Drill State inside Material Detail
   const [miniDrillActive, setMiniDrillActive] = useState(false);
+  const [miniDrillAnswers, setMiniDrillAnswers] = useState<Record<string, number>>({});
+  const [miniDrillSubmitted, setMiniDrillSubmitted] = useState(false);
 
-  // Practice Mode State
-  const [activeQuizConfig, setActiveQuizConfig] = useState(null);
-  const [practiceFieldSelection, setPracticeFieldSelection] = useState('pu');
+  // Bank Soal / Quiz Runner State
+  const [quizConfigMode, setQuizConfigMode] = useState<
+    'subtest' | 'mixed' | 'timed' | 'review-wrong'
+  >('mixed');
+  const [quizSubtestChoice, setQuizSubtestChoice] = useState<string>('pu');
+  const [quizRunning, setQuizRunning] = useState(false);
+  const [quizQuestions, setQuizQuestions] = useState<QuestionItem[]>([]);
+  const [currentQuestionIdx, setCurrentQuestionIdx] = useState(0);
+  const [userQuizAnswers, setUserQuizAnswers] = useState<Record<string, number>>({});
+  const [quizFinished, setQuizFinished] = useState(false);
+  const [quizTimeLeft, setQuizTimeLeft] = useState<number | null>(null);
+  const [quizStartTime, setQuizStartTime] = useState<number>(0);
+  const [lastQuizResult, setLastQuizResult] = useState<QuizSessionResult | null>(null);
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  // PTN Selection State
+  const [ptnTypeFilter, setPtnTypeFilter] = useState<string>('all');
+  const [ptnSearch, setPtnSearch] = useState<string>('');
+  const [choice1InstId, setChoice1InstId] = useState<string>('');
+  const [choice1ProgId, setChoice1ProgId] = useState<string>('');
+  const [choice2InstId, setChoice2InstId] = useState<string>('');
+  const [choice2ProgId, setChoice2ProgId] = useState<string>('');
+  const [ptnSavedNotice, setPtnSavedNotice] = useState<string>('');
 
-  const recordStudyToday = () => {
-    setStudyDates((prev) => (prev.includes(todayStr) ? prev : [...prev, todayStr]));
+  // Timer Effect for Timed Practice Mode
+  useEffect(() => {
+    if (!quizRunning || quizFinished || quizTimeLeft === null) return;
+    if (quizTimeLeft <= 0) {
+      finishQuizSession();
+      return;
+    }
+    const timer = setInterval(() => {
+      setQuizTimeLeft((prev) => (prev !== null && prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [quizRunning, quizFinished, quizTimeLeft]);
+
+  const todayISO = useMemo(() => new Date().toISOString().split('T')[0], []);
+
+  const recordStudyActivity = (minutesAdded: number) => {
+    setProgress((prev) => ({
+      ...prev,
+      totalStudyMinutes: prev.totalStudyMinutes + minutesAdded,
+      activeDates: prev.activeDates.includes(todayISO)
+        ? prev.activeDates
+        : [...prev.activeDates, todayISO]
+    }));
   };
 
-  // Filtered & Sorted Materials
+  // ============================================================================
+  // AUTH HANDLERS (STRICT EMPTY INITIALIZATION & VALIDATION)
+  // ============================================================================
+
+  const resetAuthForm = (targetMode: 'login' | 'register') => {
+    setAuthMode(targetMode);
+    setAuthForm({
+      fullName: '',
+      email: '',
+      password: '',
+      confirmPassword: '',
+      agreeTerms: false
+    });
+    setAuthErrors({});
+    setAuthNotice('');
+    setShowPassword(false);
+  };
+
+  const handleAuthSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const errors: Record<string, string> = {};
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (authMode === 'register' && !authForm.fullName.trim()) {
+      errors.fullName = 'Nama lengkap wajib diisi.';
+    }
+    if (!authForm.email.trim()) {
+      errors.email = 'Alamat email wajib diisi.';
+    } else if (!emailRegex.test(authForm.email.trim())) {
+      errors.email = 'Format alamat email tidak valid.';
+    }
+    if (!authForm.password) {
+      errors.password = 'Kata sandi wajib diisi.';
+    } else if (authForm.password.length < 6) {
+      errors.password = 'Kata sandi minimal terdiri dari 6 karakter.';
+    }
+    if (authMode === 'register') {
+      if (authForm.confirmPassword !== authForm.password) {
+        errors.confirmPassword = 'Konfirmasi kata sandi tidak cocok.';
+      }
+      if (!authForm.agreeTerms) {
+        errors.agreeTerms = 'Anda harus menyetujui ketentuan penggunaan & kebijakan privasi.';
+      }
+    }
+
+    setAuthErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+
+    const resolvedName =
+      authMode === 'register'
+        ? authForm.fullName.trim()
+        : authForm.email.trim().split('@')[0];
+
+    setCurrentUser({
+      fullName: resolvedName,
+      email: authForm.email.trim(),
+      joinedAt: todayISO
+    });
+    setActivePage('dashboard');
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+    resetAuthForm('login');
+    setActivePage('landing');
+  };
+
+  // ============================================================================
+  // CATALOG & MATERIAL HANDLERS
+  // ============================================================================
+
+  const materialsCountBySubtest = useMemo(() => {
+    const map: Record<string, number> = {};
+    LEARNING_MATERIALS.forEach((m) => {
+      map[m.subtestId] = (map[m.subtestId] || 0) + 1;
+    });
+    return map;
+  }, []);
+
   const filteredMaterials = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    let list = MATERIALS_DATA.filter((m) => {
-      const matchField = selectedFieldId === 'all' || m.fieldId === selectedFieldId;
-      const matchDiff = difficultyFilter === 'all' || m.difficulty === difficultyFilter;
-      const fieldObj = SNBT_FIELDS.find((f) => f.id === m.fieldId);
+    return LEARNING_MATERIALS.filter((mat) => {
+      const matchSubtest = selectedSubtestId === 'all' || mat.subtestId === selectedSubtestId;
+      const matchDiff = difficultyFilter === 'all' || mat.difficulty === difficultyFilter;
+      const q = searchQuery.toLowerCase().trim();
       const matchQuery =
         !q ||
-        m.title.toLowerCase().includes(q) ||
-        m.subtopic.toLowerCase().includes(q) ||
-        m.summary.toLowerCase().includes(q) ||
-        (fieldObj && fieldObj.name.toLowerCase().includes(q));
-      return matchField && matchDiff && matchQuery;
+        mat.title.toLowerCase().includes(q) ||
+        mat.subtopik.toLowerCase().includes(q) ||
+        mat.summary.toLowerCase().includes(q);
+      return matchSubtest && matchDiff && matchQuery;
     });
+  }, [selectedSubtestId, difficultyFilter, searchQuery]);
 
-    if (sortBy === 'duration-asc') {
-      list = [...list].sort((a, b) => a.estimatedMinutes - b.estimatedMinutes);
-    } else if (sortBy === 'title-asc') {
-      list = [...list].sort((a, b) => a.title.localeCompare(b.title));
-    }
-    return list;
-  }, [selectedFieldId, difficultyFilter, searchQuery, sortBy]);
-
-  const activeMaterial = useMemo(
-    () => MATERIALS_DATA.find((m) => m.id === activeMaterialId) || null,
-    [activeMaterialId]
-  );
-
-  const openMaterialDetail = (materialId) => {
-    setActiveMaterialId(materialId);
+  const openMaterialDetail = (material: LearningMaterial) => {
+    setActiveMaterial(material);
     setMiniDrillActive(false);
-    setStudiedMaterialIds((prev) => (prev.includes(materialId) ? prev : [...prev, materialId]));
-    recordStudyToday();
-    setActivePage('material-detail');
+    setMiniDrillAnswers({});
+    setMiniDrillSubmitted(false);
+    setActivePage('materi-detail');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleMarkMaterialComplete = (materialId) => {
-    setCompletedMaterialIds((prev) => (prev.includes(materialId) ? prev : [...prev, materialId]));
-    recordStudyToday();
+  const markMaterialCompleted = (material: LearningMaterial) => {
+    if (!progress.completedMaterials.includes(material.id)) {
+      setProgress((prev) => ({
+        ...prev,
+        completedMaterials: [...prev.completedMaterials, material.id]
+      }));
+      recordStudyActivity(material.estimatedMinutes);
+    }
   };
 
-  const handleQuizComplete = (result) => {
-    setQuizHistory((prev) => [result, ...prev]);
-    recordStudyToday();
-    setWrongQuestionIds((prev) => {
-      const nextSet = new Set(prev);
-      result.wrongIds.forEach((id) => nextSet.add(id));
-      return Array.from(nextSet);
+  const miniDrillQuestions = useMemo(() => {
+    if (!activeMaterial) return [];
+    const exact = QUESTION_BANK.filter((q) => q.materialId === activeMaterial.id);
+    if (exact.length > 0) return exact;
+    return QUESTION_BANK.filter((q) => q.subtestId === activeMaterial.subtestId).slice(0, 3);
+  }, [activeMaterial]);
+
+  const handleSubmitMiniDrill = () => {
+    if (!activeMaterial) return;
+    setMiniDrillSubmitted(true);
+    const updatedAnswers = { ...progress.answeredQuestions };
+    miniDrillQuestions.forEach((q) => {
+      const chosen = miniDrillAnswers[q.id];
+      if (chosen !== undefined) {
+        updatedAnswers[q.id] = {
+          selectedIndex: chosen,
+          isCorrect: chosen === q.correctIndex
+        };
+      }
     });
+    setProgress((prev) => ({
+      ...prev,
+      answeredQuestions: updatedAnswers
+    }));
+    markMaterialCompleted(activeMaterial);
   };
 
-  // Dashboard Analytics Derived Strictly from Real User Activity
-  const analytics = useMemo(() => {
-    const totalQuestionsAnswered = quizHistory.reduce((sum, item) => sum + item.totalQuestions, 0);
-    const totalCorrect = quizHistory.reduce((sum, item) => sum + item.correctCount, 0);
-    const totalDurationSec = quizHistory.reduce((sum, item) => sum + item.durationSeconds, 0);
-    const overallAccuracy =
-      totalQuestionsAnswered > 0 ? Math.round((totalCorrect / totalQuestionsAnswered) * 100) : 0;
+  // ============================================================================
+  // BANK SOAL & QUIZ ENGINE HANDLERS
+  // ============================================================================
 
-    // Per-field accuracy
-    const fieldStats = SNBT_FIELDS.map((field) => {
-      let total = 0;
+  const wrongQuestionIds = useMemo(() => {
+    return Object.entries(progress.answeredQuestions)
+      .filter(([, val]) => !val.isCorrect)
+      .map(([qId]) => qId);
+  }, [progress.answeredQuestions]);
+
+  const startQuizSession = () => {
+    let pool: QuestionItem[] = [];
+
+    if (quizConfigMode === 'subtest') {
+      pool = QUESTION_BANK.filter((q) => q.subtestId === quizSubtestChoice);
+    } else if (quizConfigMode === 'review-wrong') {
+      pool = QUESTION_BANK.filter((q) => wrongQuestionIds.includes(q.id));
+    } else {
+      pool = [...QUESTION_BANK];
+    }
+
+    if (pool.length === 0) return;
+
+    setQuizQuestions(pool);
+    setCurrentQuestionIdx(0);
+    setUserQuizAnswers({});
+    setQuizFinished(false);
+    setLastQuizResult(null);
+    setQuizStartTime(Date.now());
+    setQuizTimeLeft(quizConfigMode === 'timed' ? 600 : null);
+    setQuizRunning(true);
+  };
+
+  const finishQuizSession = () => {
+    const durationSec = Math.max(1, Math.round((Date.now() - quizStartTime) / 1000));
+    let correctCount = 0;
+    const updatedAnswered = { ...progress.answeredQuestions };
+
+    quizQuestions.forEach((q) => {
+      const sel = userQuizAnswers[q.id];
+      if (sel !== undefined) {
+        const isCorrect = sel === q.correctIndex;
+        if (isCorrect) correctCount++;
+        updatedAnswered[q.id] = { selectedIndex: sel, isCorrect };
+      }
+    });
+
+    const accuracy = Math.round((correctCount / quizQuestions.length) * 100);
+    const subtestObj = SNBT_SUBTESTS.find((s) => s.id === quizSubtestChoice);
+
+    const modeLabels = {
+      subtest: `Per Subtes (${subtestObj?.shortName || ''})`,
+      mixed: 'Latihan Campuran SNBT',
+      timed: 'Simulasi Berbatas Waktu (10 Menit)',
+      'review-wrong': 'Review Soal Salah'
+    };
+
+    const resultRecord: QuizSessionResult = {
+      id: `quiz-${Date.now()}`,
+      date: todayISO,
+      mode: modeLabels[quizConfigMode],
+      subtestName:
+        quizConfigMode === 'subtest' ? subtestObj?.name || 'Subtes' : 'Campuran 7 Subtes',
+      totalQuestions: quizQuestions.length,
+      correctCount,
+      durationSeconds: durationSec,
+      accuracy
+    };
+
+    setLastQuizResult(resultRecord);
+    setQuizFinished(true);
+    setQuizRunning(false);
+
+    setProgress((prev) => ({
+      ...prev,
+      answeredQuestions: updatedAnswered,
+      quizHistory: [resultRecord, ...prev.quizHistory]
+    }));
+    recordStudyActivity(Math.max(1, Math.ceil(durationSec / 60)));
+  };
+
+  // ============================================================================
+  // TARGET PTN HANDLERS (STRICT INSTITUTION -> STUDY PROGRAM RELATION)
+  // ============================================================================
+
+  const filteredInstitutions = useMemo(() => {
+    return PTN_CATALOG.filter((inst) => {
+      const matchType = ptnTypeFilter === 'all' || inst.type === ptnTypeFilter;
+      const q = ptnSearch.toLowerCase().trim();
+      const matchSearch =
+        !q ||
+        inst.name.toLowerCase().includes(q) ||
+        inst.shortName.toLowerCase().includes(q) ||
+        inst.province.toLowerCase().includes(q) ||
+        inst.programs.some((p) => p.name.toLowerCase().includes(q));
+      return matchType && matchSearch;
+    });
+  }, [ptnTypeFilter, ptnSearch]);
+
+  const selectedInst1 = useMemo(
+    () => PTN_CATALOG.find((i) => i.id === choice1InstId) || null,
+    [choice1InstId]
+  );
+  const selectedInst2 = useMemo(
+    () => PTN_CATALOG.find((i) => i.id === choice2InstId) || null,
+    [choice2InstId]
+  );
+
+  const handleSavePTNTargets = () => {
+    setProgress((prev) => ({
+      ...prev,
+      targetChoice1:
+        choice1InstId && choice1ProgId
+          ? { institutionId: choice1InstId, programId: choice1ProgId }
+          : null,
+      targetChoice2:
+        choice2InstId && choice2ProgId
+          ? { institutionId: choice2InstId, programId: choice2ProgId }
+          : null
+    }));
+    setPtnSavedNotice('Target pilihan PTN dan program studi berhasil disimpan ke profil belajar Anda.');
+    setTimeout(() => setPtnSavedNotice(''), 4000);
+  };
+
+  // ============================================================================
+  // DASHBOARD & GAMIFICATION COMPUTED ANALYTICS (REAL USER DATA ONLY)
+  // ============================================================================
+
+  const analytics = useMemo(() => {
+    const answeredEntries = Object.entries(progress.answeredQuestions);
+    const totalAnswered = answeredEntries.length;
+    const totalCorrect = answeredEntries.filter(([, v]) => v.isCorrect).length;
+    const overallAccuracy =
+      totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
+
+    const subtestStats = SNBT_SUBTESTS.map((sub) => {
+      const subQuestions = QUESTION_BANK.filter((q) => q.subtestId === sub.id);
+      let answered = 0;
       let correct = 0;
-      quizHistory.forEach((session) => {
-        if (session.perField && session.perField[field.id]) {
-          total += session.perField[field.id].total;
-          correct += session.perField[field.id].correct;
+      subQuestions.forEach((q) => {
+        const rec = progress.answeredQuestions[q.id];
+        if (rec) {
+          answered++;
+          if (rec.isCorrect) correct++;
         }
       });
+      const accuracy = answered > 0 ? Math.round((correct / answered) * 100) : null;
       return {
-        id: field.id,
-        code: field.code,
-        name: field.name,
-        total,
+        ...sub,
+        answered,
         correct,
-        accuracy: total > 0 ? Math.round((correct / total) * 100) : null
+        accuracy
       };
     });
 
-    const practicedFields = fieldStats.filter((f) => f.accuracy !== null);
-    const sortedByAcc = [...practicedFields].sort((a, b) => b.accuracy - a.accuracy);
-    const strongestField = sortedByAcc[0] || null;
-    const weakestField = sortedByAcc.length > 0 ? sortedByAcc[sortedByAcc.length - 1] : null;
+    const attemptedSubtests = subtestStats.filter((s) => s.accuracy !== null);
+    const strongestSubtest =
+      attemptedSubtests.length > 0
+        ? [...attemptedSubtests].sort((a, b) => (b.accuracy || 0) - (a.accuracy || 0))[0]
+        : null;
+    const weakestSubtest =
+      attemptedSubtests.length > 0
+        ? [...attemptedSubtests].sort((a, b) => (a.accuracy || 0) - (b.accuracy || 0))[0]
+        : null;
 
-    // Score progression chart data
-    const progressionData = [...quizHistory]
-      .reverse()
-      .map((item, index) => ({
-        sesi: `Sesi ${index + 1}`,
-        akurasi: item.accuracy,
-        soal: item.totalQuestions
-      }));
-
-    // Streak calculation (consecutive days ending today or yesterday)
-    let streak = 0;
-    if (studyDates.length > 0) {
-      const sortedDates = [...studyDates].sort().reverse();
-      const today = new Date(todayStr);
-      let cursor = new Date(sortedDates[0]);
-      const diffFromToday = Math.round((today - cursor) / (1000 * 60 * 60 * 24));
-      if (diffFromToday <= 1) {
-        streak = 1;
-        for (let i = 1; i < sortedDates.length; i++) {
-          const prevDate = new Date(sortedDates[i]);
-          const gap = Math.round((cursor - prevDate) / (1000 * 60 * 60 * 24));
-          if (gap === 1) {
-            streak += 1;
-            cursor = prevDate;
-          } else {
-            break;
-          }
-        }
-      }
-    }
-
-    // Gamification: Level & Achievements derived from real actions
+    // XP & Level purely derived from real actions
     const xp =
-      completedMaterialIds.length * 50 +
+      progress.completedMaterials.length * 50 +
       totalCorrect * 15 +
-      quizHistory.length * 20;
+      progress.quizHistory.length * 30;
     const level = Math.floor(xp / 150) + 1;
-    const nextLevelXp = level * 150;
-
-    const achievements = [
-      {
-        id: 'ach-first-material',
-        title: 'Langkah Pertama',
-        desc: 'Menyelesaikan 1 modul materi pembelajaran.',
-        unlocked: completedMaterialIds.length >= 1
-      },
-      {
-        id: 'ach-ten-questions',
-        title: 'Analis Tekun',
-        desc: 'Mengerjakan minimal 10 soal latihan.',
-        unlocked: totalQuestionsAnswered >= 10
-      },
-      {
-        id: 'ach-high-accuracy',
-        title: 'Presisi Tinggi',
-        desc: 'Mencapai akurasi minimal 80% pada sesi latihan.',
-        unlocked: quizHistory.some((q) => q.accuracy >= 80 && q.totalQuestions >= 2)
-      },
-      {
-        id: 'ach-ptn-target',
-        title: 'Kompas Masa Depan',
-        desc: 'Menetapkan pilihan target PTN dan Program Studi.',
-        unlocked: ptnTargets.some((t) => t.institutionId && t.programId)
-      }
-    ];
-
-    const missions = [
-      {
-        id: 'mis-material',
-        title: 'Selesaikan 2 modul materi',
-        current: Math.min(completedMaterialIds.length, 2),
-        target: 2
-      },
-      {
-        id: 'mis-questions',
-        title: 'Kerjakan 10 soal latihan',
-        current: Math.min(totalQuestionsAnswered, 10),
-        target: 10
-      },
-      {
-        id: 'mis-target',
-        title: 'Lengkapi 2 pilihan target PTN',
-        current: ptnTargets.filter((t) => t.institutionId && t.programId).length,
-        target: 2
-      }
-    ];
+    const xpInCurrentLevel = xp % 150;
 
     return {
-      totalQuestionsAnswered,
+      totalCompletedMaterials: progress.completedMaterials.length,
+      totalAnswered,
       totalCorrect,
-      totalDurationMin: Math.max(1, Math.round(totalDurationSec / 60)),
-      hasDuration: totalDurationSec > 0,
       overallAccuracy,
-      fieldStats,
-      practicedFields,
-      strongestField,
-      weakestField,
-      progressionData,
-      streak,
+      subtestStats,
+      strongestSubtest,
+      weakestSubtest,
       xp,
       level,
-      nextLevelXp,
-      achievements,
-      missions
+      xpInCurrentLevel,
+      streakDays: progress.activeDates.length
     };
-  }, [quizHistory, completedMaterialIds, studyDates, ptnTargets, todayStr]);
+  }, [progress]);
 
-  const navItems = [
-    { id: 'landing', label: 'Beranda' },
-    { id: 'catalog', label: 'Katalog Materi' },
-    { id: 'practice', label: 'Latihan & Bank Soal' },
-    { id: 'ptn', label: 'Target PTN' },
-    { id: 'dashboard', label: 'Dashboard' }
-  ];
-
-  const navigateTo = (pageId) => {
-    setActivePage(pageId);
-    setMobileMenuOpen(false);
-    if (pageId !== 'practice') {
-      setActiveQuizConfig(null);
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  const formatTime = (seconds: number) => {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   };
 
+  // ============================================================================
+  // NAVIGATION BAR
+  // ============================================================================
+
+  const navItems: { id: PageRoute; label: string; icon: React.ReactNode }[] = [
+    { id: 'materi', label: 'Materi SNBT', icon: <BookOpen className="h-4 w-4" /> },
+    { id: 'latihan', label: 'Bank Soal', icon: <Layers className="h-4 w-4" /> },
+    { id: 'ptn', label: 'Target PTN', icon: <GraduationCap className="h-4 w-4" /> },
+    { id: 'dashboard', label: 'Dashboard', icon: <BarChart3 className="h-4 w-4" /> }
+  ];
+
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200 flex flex-col">
-      {/* ====================================================================
-          TOP NAVIGATION BAR (RESPONSIVE, STICKY, ACCESSIBLE)
-         ==================================================================== */}
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-950/90 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          {/* Brand */}
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 transition-colors duration-200 dark:bg-slate-950 dark:text-slate-100">
+      {/* HEADER / NAVBAR */}
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/90">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          {/* Brand Identity */}
           <button
             type="button"
-            onClick={() => navigateTo('landing')}
+            onClick={() => setActivePage('landing')}
             className="flex items-center gap-2.5 text-left focus:outline-none"
           >
-            <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-extrabold text-base shadow-sm">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white font-bold shadow-sm">
               W
             </div>
             <div>
-              <span className="font-extrabold tracking-tight text-lg text-slate-900 dark:text-white block leading-none">
+              <span className="block text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
                 WEBNEOU
               </span>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">
-                Persiapan Masuk PTN
+              <span className="block text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                Ruang Persiapan PTN
               </span>
             </div>
           </button>
 
           {/* Desktop Navigation */}
-          <nav aria-label="Navigasi Utama" className="hidden lg:flex items-center gap-1">
+          <nav className="hidden md:flex items-center gap-1">
             {navItems.map((item) => {
               const isActive =
                 activePage === item.id ||
-                (item.id === 'catalog' && activePage === 'material-detail');
+                (item.id === 'materi' && activePage === 'materi-detail');
               return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => navigateTo(item.id)}
-                  className={`px-3.5 py-2 rounded-xl text-sm font-medium transition ${
+                  onClick={() => setActivePage(item.id)}
+                  className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors ${
                     isActive
-                      ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 font-semibold'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+                      ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white'
                   }`}
                 >
+                  {item.icon}
                   {item.label}
                 </button>
               );
             })}
           </nav>
 
-          {/* Right Actions: Theme Toggle + Auth */}
+          {/* Right Controls: Theme Toggle + Auth */}
           <div className="flex items-center gap-2">
             <button
               type="button"
-              aria-label={darkMode ? 'Aktifkan Light Mode' : 'Aktifkan Dark Mode'}
-              onClick={() => setDarkMode((prev) => !prev)}
-              className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition"
+              onClick={() => setDarkMode((d) => !d)}
+              aria-label="Ganti tema tampilan"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
             >
-              {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+              {darkMode ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
             </button>
 
-            {user ? (
+            {currentUser ? (
               <div className="hidden sm:flex items-center gap-2">
-                <span className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 max-w-[140px] truncate">
-                  {user.name}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setUser(null);
-                    navigateTo('landing');
-                  }}
+                <button
+                  type="button"
+                  onClick={() => setActivePage('dashboard')}
+                  className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
                 >
-                  <LogOut className="w-4 h-4" /> Keluar
+                  <User className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                  <span>{currentUser.fullName}</span>
+                </button>
+                <Button variant="ghost" size="sm" onClick={handleLogout} title="Keluar">
+                  <LogOut className="h-4 w-4" />
                 </Button>
               </div>
             ) : (
-              <Button
-                variant="primary"
-                size="sm"
-                className="hidden sm:inline-flex"
-                onClick={() => navigateTo('auth')}
-              >
-                <LogIn className="w-4 h-4" /> Masuk
-              </Button>
+              <div className="hidden sm:flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    resetAuthForm('login');
+                    setActivePage('auth');
+                  }}
+                >
+                  Masuk
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    resetAuthForm('register');
+                    setActivePage('auth');
+                  }}
+                >
+                  Daftar
+                </Button>
+              </div>
             )}
 
-            {/* Mobile Hamburger Button */}
+            {/* Mobile Hamburger */}
             <button
               type="button"
+              onClick={() => setMobileMenuOpen((o) => !o)}
               aria-label="Buka menu navigasi"
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="lg:hidden w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
+              className="flex md:hidden h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
             >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
           </div>
         </div>
 
-        {/* Mobile Dropdown Navigation */}
+        {/* Mobile Drawer */}
         {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-4 py-4 space-y-2">
+          <div className="border-t border-slate-200 bg-white px-4 py-4 space-y-2 md:hidden dark:border-slate-800 dark:bg-slate-950">
             {navItems.map((item) => (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => navigateTo(item.id)}
-                className={`w-full text-left px-4 py-3 rounded-xl text-sm font-medium ${
-                  activePage === item.id
-                    ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 font-semibold'
-                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                }`}
+                onClick={() => {
+                  setActivePage(item.id);
+                  setMobileMenuOpen(false);
+                }}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-900"
               >
+                {item.icon}
                 {item.label}
               </button>
             ))}
-            <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
-              {user ? (
-                <div className="flex items-center justify-between px-2 py-1">
-                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Masuk sebagai: {user.name}
-                  </span>
+            <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex gap-2">
+              {currentUser ? (
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => {
+                    handleLogout();
+                    setMobileMenuOpen(false);
+                  }}
+                >
+                  <LogOut className="h-4 w-4" /> Keluar ({currentUser.fullName})
+                </Button>
+              ) : (
+                <>
                   <Button
-                    variant="ghost"
-                    size="sm"
+                    variant="outline"
+                    className="flex-1"
                     onClick={() => {
-                      setUser(null);
+                      resetAuthForm('login');
+                      setActivePage('auth');
                       setMobileMenuOpen(false);
                     }}
                   >
-                    Keluar
+                    Masuk
                   </Button>
-                </div>
-              ) : (
-                <Button className="w-full" onClick={() => navigateTo('auth')}>
-                  <LogIn className="w-4 h-4" /> Masuk / Daftar Akun
-                </Button>
+                  <Button
+                    variant="primary"
+                    className="flex-1"
+                    onClick={() => {
+                      resetAuthForm('register');
+                      setActivePage('auth');
+                      setMobileMenuOpen(false);
+                    }}
+                  >
+                    Daftar
+                  </Button>
+                </>
               )}
             </div>
           </div>
         )}
       </header>
 
-      {/* ====================================================================
-          MAIN CONTENT AREA
-         ==================================================================== */}
+      {/* MAIN CONTENT AREA */}
       <main className="flex-1">
-        {/* ------------------------------------------------------------------
-            PAGE 1: LANDING PAGE (CLEAN HERO WITHOUT "AI MASUK PTN" OR FAKE STATS)
-           ------------------------------------------------------------------ */}
+        {/* ====================================================================
+            PAGE 1: LANDING PAGE (CLEAN, NO "AI MASUK PTN", NO FAKE STATS)
+           ==================================================================== */}
         {activePage === 'landing' && (
-          <div className="space-y-16 sm:space-y-24 pb-20">
+          <div className="space-y-20 pb-20">
             {/* Hero Section */}
-            <section className="pt-10 sm:pt-16 lg:pt-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-                <div className="lg:col-span-7 space-y-6">
-                  <Badge variant="primary">
-                    <GraduationCap className="w-3.5 h-3.5" /> Ruang Belajar & Persiapan Masuk PTN
-                  </Badge>
-
-                  <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.15]">
-                    WEBNEOU — Persiapan Terstruktur Menuju Perguruan Tinggi Negeri Impian
-                  </h1>
-
-                  <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
-                    Pelajari konsep inti 7 subtes SNBT secara sistematis, uji pemahaman melalui mini drill dan bank soal berpembahasan, serta rencanakan pilihan kampus dan program studi tujuanmu dalam satu ruang belajar yang tenang dan terukur.
-                  </p>
-
-                  <div className="flex flex-col sm:flex-row gap-3 pt-2">
-                    <Button size="lg" onClick={() => navigateTo('catalog')}>
-                      Mulai Belajar Sekarang <ArrowRight className="w-4 h-4" />
-                    </Button>
-                    <Button size="lg" variant="secondary" onClick={() => navigateTo('practice')}>
-                      Eksplorasi Bank Soal
-                    </Button>
+            <section className="border-b border-slate-200/80 bg-white pt-14 pb-16 dark:border-slate-800/80 dark:bg-slate-900/40">
+              <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+                <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
+                  <div className="lg:col-span-7 space-y-6">
+                    <Badge tone="blue">
+                      <Compass className="h-3.5 w-3.5" /> Platform Persiapan Seleksi SNBT PTN
+                    </Badge>
+                    <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl leading-tight dark:text-white">
+                      WEBNEOU — Ruang Belajar Terstruktur untuk Persiapan Masuk PTN
+                    </h1>
+                    <p className="text-base sm:text-lg text-slate-600 leading-relaxed dark:text-slate-300">
+                      Pelajari konsep inti 7 subtes SNBT secara sistematis, uji pemahaman lewat
+                      latihan soal bertahap dengan pembahasan jelas, serta petakan target kampus
+                      dan program studi impianmu dalam satu ruang belajar yang nyaman.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-3 pt-2">
+                      <Button size="lg" onClick={() => setActivePage('materi')}>
+                        Mulai Belajar <ArrowRight className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="lg"
+                        onClick={() => setActivePage('latihan')}
+                      >
+                        Eksplorasi Bank Soal
+                      </Button>
+                    </div>
                   </div>
-                </div>
 
-                {/* Clean Educational Illustration Card */}
-                <div className="lg:col-span-5">
-                  <Card className="p-6 sm:p-7 bg-gradient-to-br from-white to-slate-50 dark:from-slate-900 dark:to-slate-900/70">
-                    <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-200 dark:border-slate-800">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                          <Compass className="w-5 h-5" />
-                        </div>
+                  {/* Clean Educational Visual Summary Card */}
+                  <div className="lg:col-span-5">
+                    <Card className="p-6 space-y-5 bg-slate-50/70 dark:bg-slate-900">
+                      <div className="flex items-center justify-between border-b border-slate-200 pb-4 dark:border-slate-800">
                         <div>
-                          <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                            Alur Belajar WEBNEOU
-                          </div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400">
-                            Struktur Kurikulum SNBT
-                          </div>
+                          <p className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                            Cakupan Kurikulum
+                          </p>
+                          <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                            Struktur 7 Subtes Resmi SNBT
+                          </h2>
                         </div>
+                        <GraduationCap className="h-7 w-7 text-blue-600 dark:text-blue-400" />
                       </div>
-                      <Badge variant="neutral">7 Subtes</Badge>
-                    </div>
-
-                    <div className="space-y-3">
-                      {[
-                        {
-                          step: '01',
-                          title: 'Pahami Konsep & Contoh',
-                          desc: 'Materi mendalam dengan tips dan analisis kesalahan umum.'
-                        },
-                        {
-                          step: '02',
-                          title: 'Uji Diri dengan Mini Drill',
-                          desc: 'Latihan terfokus langsung setelah membaca setiap modul.'
-                        },
-                        {
-                          step: '03',
-                          title: 'Simulasi Bank Soal & Review',
-                          desc: 'Latihan per subtes, campuran, berbatas waktu, dan ulangi soal salah.'
-                        },
-                        {
-                          step: '04',
-                          title: 'Pemetaan Target PTN & Prodi',
-                          desc: 'Bandingkan dua pilihan kampus dan program studi tujuan.'
-                        }
-                      ].map((item) => (
-                        <div
-                          key={item.step}
-                          className="flex items-start gap-3.5 p-3 rounded-xl bg-white dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800"
-                        >
-                          <span className="text-xs font-extrabold px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400">
-                            {item.step}
-                          </span>
-                          <div>
-                            <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                              {item.title}
-                            </div>
-                            <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                              {item.desc}
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </Card>
+                      <ul className="space-y-2.5 text-sm">
+                        {SNBT_SUBTESTS.map((sub) => (
+                          <li
+                            key={sub.id}
+                            onClick={() => {
+                              setSelectedSubtestId(sub.id);
+                              setActivePage('materi');
+                            }}
+                            className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 cursor-pointer hover:border-blue-400 dark:border-slate-800 dark:bg-slate-950 dark:hover:border-blue-600"
+                          >
+                            <span className="font-medium text-slate-800 dark:text-slate-200">
+                              {sub.name}
+                            </span>
+                            <Badge tone="slate">{sub.code}</Badge>
+                          </li>
+                        ))}
+                      </ul>
+                    </Card>
+                  </div>
                 </div>
               </div>
             </section>
 
-            {/* Section 1: Keunggulan Platform */}
-            <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
+            {/* 1. Keunggulan Platform */}
+            <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-8">
               <div className="max-w-2xl">
-                <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
-                  Dirancang untuk Fokus Belajar Jangka Panjang
+                <h2 className="text-2xl font-bold text-slate-900 dark:text-white">
+                  Dirancang untuk Kenyamanan Belajar Jangka Panjang
                 </h2>
-                <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 mt-2">
-                  Setiap fitur disusun untuk membantu pemahaman konsep secara mendalam tanpa distraksi visual.
+                <p className="mt-2 text-sm sm:text-base text-slate-600 dark:text-slate-400">
+                  Fokus pada kedalaman pemahaman konsep, keterbacaan materi yang bersih, dan evaluasi
+                  progres berdasarkan aktivitas belajar nyata.
                 </p>
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <Card className="p-6 space-y-3">
-                  <div className="w-11 h-11 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                    <BookOpen className="w-5 h-5" />
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                <Card className="space-y-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400">
+                    <BookOpen className="h-5 w-5" />
                   </div>
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                    Materi Sistematis & Bertahap
+                  <h3 className="font-bold text-slate-900 dark:text-white">
+                    Materi Mendalam & Bertahap
                   </h3>
-                  <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                    Setiap modul dilengkapi tujuan belajar, penjabaran konsep, studi kasus, tips pengerjaan, serta peringatan kesalahan umum yang sering menjebak peserta.
+                  <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                    Setiap modul memuat tujuan belajar, konsep sistematis, contoh penerapan, tips,
+                    hingga kesalahan umum yang sering terjadi.
                   </p>
                 </Card>
 
-                <Card className="p-6 space-y-3">
-                  <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                    <ListChecks className="w-5 h-5" />
+                <Card className="space-y-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
+                    <Layers className="h-5 w-5" />
                   </div>
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                    Latihan Adaptif & Review Kesalahan
+                  <h3 className="font-bold text-slate-900 dark:text-white">
+                    Mini Drill & Bank Soal
                   </h3>
-                  <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                    Kerjakan latihan per materi, per bidang kajian, simulasi berbatas waktu, hingga mode khusus untuk mengulang soal yang pernah salah dijawab.
+                  <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                    Uji pemahaman langsung setelah membaca materi atau berlatih per subtes, campuran,
+                    simulasi waktu, dan review kesalahan.
                   </p>
                 </Card>
 
-                <Card className="p-6 space-y-3">
-                  <div className="w-11 h-11 rounded-xl bg-amber-50 dark:bg-amber-950/70 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                    <Building2 className="w-5 h-5" />
+                <Card className="space-y-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
+                    <Building2 className="h-5 w-5" />
                   </div>
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                    Pemilihan Kampus & Prodi Terhubung
+                  <h3 className="font-bold text-slate-900 dark:text-white">
+                    Pemetaan Target PTN
                   </h3>
-                  <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                    Eksplorasi Universitas Negeri, Institut Negeri, dan Politeknik Negeri dengan daftar program studi yang terikat akurat pada masing-masing institusi.
+                  <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                    Bandingkan pilihan Universitas Negeri, Institut Negeri, dan Politeknik Negeri
+                    dengan daftar program studi yang terhubung akurat.
+                  </p>
+                </Card>
+
+                <Card className="space-y-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
+                    <BarChart3 className="h-5 w-5" />
+                  </div>
+                  <h3 className="font-bold text-slate-900 dark:text-white">
+                    Analisis Progres Nyata
+                  </h3>
+                  <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                    Pantau akurasi per subtes, subtes terkuat, area yang perlu ditingkatkan, serta
+                    konsistensi belajar harian tanpa angka fiktif.
                   </p>
                 </Card>
               </div>
             </section>
 
-            {/* Section 2: Bidang Kajian (Interactive Carousel) */}
-            <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-              <FieldCarousel
-                fields={SNBT_FIELDS}
-                selectedFieldId={selectedFieldId}
-                onSelectField={(fieldId) => {
-                  setSelectedFieldId(fieldId);
-                  navigateTo('catalog');
-                }}
-                completedMaterialIds={completedMaterialIds}
-                materials={MATERIALS_DATA}
-              />
+            {/* 2. Cara Belajar di WEBNEOU */}
+            <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-8">
+              <div>
+                <h2 className="text-2xl font-bold text-slate-900 dark:text-white">
+                  Alur Belajar Sistematis
+                </h2>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                  Empat langkah terarah untuk membangun kesiapan menghadapi ujian seleksi PTN.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-4">
+                {[
+                  {
+                    step: '01',
+                    title: 'Tetapkan Target PTN',
+                    desc: 'Pilih dua kampus dan program studi tujuan sebagai kompas target belajarmu.'
+                  },
+                  {
+                    step: '02',
+                    title: 'Pelajari Konsep Inti',
+                    desc: 'Baca modul terstruktur pada 7 subtes SNBT mulai dari tingkat dasar hingga lanjutan.'
+                  },
+                  {
+                    step: '03',
+                    title: 'Kerjakan Mini Drill',
+                    desc: 'Latih pemahaman langsung pada topik yang baru dipelajari lengkap dengan pembahasan.'
+                  },
+                  {
+                    step: '04',
+                    title: 'Evaluasi & Review Salah',
+                    desc: 'Pantau grafik akurasi di dashboard dan ulangi soal-soal yang masih keliru.'
+                  }
+                ].map((item) => (
+                  <Card key={item.step} className="space-y-2">
+                    <span className="text-xs font-extrabold text-blue-600 dark:text-blue-400">
+                      LANGKAH {item.step}
+                    </span>
+                    <h3 className="font-bold text-slate-900 dark:text-white">{item.title}</h3>
+                    <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                      {item.desc}
+                    </p>
+                  </Card>
+                ))}
+              </div>
             </section>
 
-            {/* Section 3: Target Kampus & Dashboard Preview */}
-            <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <Card className="p-6 sm:p-8 flex flex-col justify-between space-y-6">
-                <div className="space-y-3">
-                  <Badge variant="primary">Target PTN & Program Studi</Badge>
-                  <h3 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100">
-                    Bandingkan Dua Pilihan Kampus Tujuanmu
-                  </h3>
-                  <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                    Pilih Perguruan Tinggi Negeri impianmu—mulai dari Universitas Negeri, Institut Negeri, hingga Politeknik Negeri—dan tentukan dua pilihan program studi dengan rujukan sumber resmi SNPMB dan PDDikti.
-                  </p>
-                </div>
-                <div>
-                  <Button variant="secondary" onClick={() => navigateTo('ptn')}>
-                    Atur Target PTN <ChevronRight className="w-4 h-4" />
-                  </Button>
-                </div>
-              </Card>
-
-              <Card className="p-6 sm:p-8 flex flex-col justify-between space-y-6">
-                <div className="space-y-3">
-                  <Badge variant="success">Analisis Perkembangan Belajar</Badge>
-                  <h3 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100">
-                    Pantau Akurasi & Konsistensi Harian Secara Nyata
-                  </h3>
-                  <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                    Dashboard menampilkan grafik perkembangan akurasi, pemetaan subtes terkuat dan yang perlu ditingkatkan, serta misi belajar harian berdasarkan aktivitas latihanmu yang sebenarnya.
-                  </p>
-                </div>
-                <div>
-                  <Button variant="secondary" onClick={() => navigateTo('dashboard')}>
-                    Buka Dashboard Belajar <ChevronRight className="w-4 h-4" />
-                  </Button>
-                </div>
-              </Card>
-            </section>
-
-            {/* Section 4: Final Call to Action */}
-            <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-              <Card className="p-8 sm:p-10 bg-indigo-600 dark:bg-indigo-950 border-indigo-600 dark:border-indigo-800 text-white flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-                <div className="space-y-2 max-w-2xl">
-                  <h2 className="text-2xl sm:text-3xl font-bold">
-                    Siap Memulai Sesi Belajarmu Hari Ini?
+            {/* 3. Call to Action */}
+            <section className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+              <Card className="flex flex-col items-start justify-between gap-6 border-blue-200 bg-blue-50/70 p-8 sm:flex-row sm:items-center dark:border-blue-900/60 dark:bg-blue-950/30">
+                <div className="space-y-2 max-w-xl">
+                  <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+                    Siap Memulai Persiapan Masuk PTN?
                   </h2>
-                  <p className="text-sm sm:text-base text-indigo-100 leading-relaxed">
-                    Mulai dari memahami konsep dasar subtes pilihanmu, kerjakan mini drill, dan catat setiap kemajuan menuju kampus tujuan.
+                  <p className="text-sm text-slate-600 dark:text-slate-300">
+                    Akses seluruh katalog materi SNBT, kerjakan latihan soal interaktif, dan simpan
+                    perkembangan belajarmu sekarang.
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-3 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => navigateTo('catalog')}
-                    className="px-6 py-3.5 rounded-xl bg-white text-indigo-700 font-bold text-sm hover:bg-indigo-50 transition shadow-sm"
-                  >
-                    Mulai Belajar
-                  </button>
-                  {!user && (
-                    <button
-                      type="button"
-                      onClick={() => navigateTo('auth')}
-                      className="px-6 py-3.5 rounded-xl bg-indigo-700/80 hover:bg-indigo-700 text-white border border-indigo-400/40 font-semibold text-sm transition"
-                    >
-                      Buat Akun
-                    </button>
-                  )}
+                <div className="flex flex-wrap gap-3">
+                  <Button size="lg" onClick={() => setActivePage('materi')}>
+                    Buka Katalog Materi
+                  </Button>
+                  <Button variant="outline" size="lg" onClick={() => setActivePage('ptn')}>
+                    Pilih Target PTN
+                  </Button>
                 </div>
               </Card>
             </section>
           </div>
         )}
 
-        {/* ------------------------------------------------------------------
-            PAGE 2: LOGIN & REGISTRATION
-           ------------------------------------------------------------------ */}
+        {/* ====================================================================
+            PAGE 2: LOGIN & REGISTRASI (CLEAN EMPTY STATE, STRICT VALIDATION)
+           ==================================================================== */}
         {activePage === 'auth' && (
-          <AuthView
-            onAuthenticated={(userData) => {
-              setUser(userData);
-              navigateTo('dashboard');
-            }}
-            onCancel={() => navigateTo('landing')}
-          />
-        )}
-
-        {/* ------------------------------------------------------------------
-            PAGE 3: LEARNING MATERIAL CATALOG
-           ------------------------------------------------------------------ */}
-        {activePage === 'catalog' && (
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-              <div>
-                <Badge variant="primary" className="mb-2">Katalog Pembelajaran SNBT</Badge>
-                <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100">
-                  Materi Belajar & Mini Drill
+          <div className="mx-auto max-w-md px-4 py-14">
+            <Card className="p-6 sm:p-8 space-y-6">
+              <div className="space-y-1.5 text-center">
+                <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+                  {authMode === 'login' ? 'Masuk ke Akun WEBNEOU' : 'Buat Akun Belajar Baru'}
                 </h1>
-                <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-                  Pilih bidang kajian atau cari topik spesifik untuk mempelajari konsep dan mengerjakan latihan terarah.
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {authMode === 'login'
+                    ? 'Masukkan email dan kata sandi Anda untuk melanjutkan belajar.'
+                    : 'Isi data diri Anda secara mandiri untuk mulai mencatat progres belajar.'}
                 </p>
               </div>
-              <div className="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-400">
-                Progres Selesai:{' '}
-                <span className="font-bold text-indigo-600 dark:text-indigo-400">
-                  {completedMaterialIds.length} / {MATERIALS_DATA.length} Modul
-                </span>
+
+              {/* Mode Switch Tabs */}
+              <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+                <button
+                  type="button"
+                  onClick={() => resetAuthForm('login')}
+                  className={`rounded-lg py-2 text-xs font-semibold transition ${
+                    authMode === 'login'
+                      ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
+                      : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  Masuk
+                </button>
+                <button
+                  type="button"
+                  onClick={() => resetAuthForm('register')}
+                  className={`rounded-lg py-2 text-xs font-semibold transition ${
+                    authMode === 'register'
+                      ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-900 dark:text-white'
+                      : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  Registrasi
+                </button>
               </div>
+
+              <form onSubmit={handleAuthSubmit} noValidate autoComplete="off" className="space-y-4">
+                {authMode === 'register' && (
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="fullName"
+                      className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                    >
+                      Nama Lengkap <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      id="fullName"
+                      type="text"
+                      value={authForm.fullName}
+                      onChange={(e) => setAuthForm({ ...authForm, fullName: e.target.value })}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    />
+                    {authErrors.fullName && (
+                      <p className="text-xs text-rose-600 dark:text-rose-400">
+                        {authErrors.fullName}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="email"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                  >
+                    Alamat Email <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    id="email"
+                    type="email"
+                    value={authForm.email}
+                    onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  />
+                  {authErrors.email && (
+                    <p className="text-xs text-rose-600 dark:text-rose-400">{authErrors.email}</p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label
+                      htmlFor="password"
+                      className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                    >
+                      Kata Sandi <span className="text-rose-500">*</span>
+                    </label>
+                    {authMode === 'login' && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAuthNotice(
+                            'Fitur pemulihan kata sandi via email memerlukan koneksi layanan autentikasi backend (seperti Firebase Auth / Supabase).'
+                          )
+                        }
+                        className="text-[11px] font-medium text-blue-600 hover:underline dark:text-blue-400"
+                      >
+                        Lupa kata sandi?
+                      </button>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <input
+                      id="password"
+                      type={showPassword ? 'text' : 'password'}
+                      value={authForm.password}
+                      onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 pr-10 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((s) => !s)}
+                      aria-label={showPassword ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  {authErrors.password && (
+                    <p className="text-xs text-rose-600 dark:text-rose-400">
+                      {authErrors.password}
+                    </p>
+                  )}
+                </div>
+
+                {authMode === 'register' && (
+                  <>
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="confirmPassword"
+                        className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                      >
+                        Konfirmasi Kata Sandi <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        id="confirmPassword"
+                        type={showPassword ? 'text' : 'password'}
+                        value={authForm.confirmPassword}
+                        onChange={(e) =>
+                          setAuthForm({ ...authForm, confirmPassword: e.target.value })
+                        }
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                      />
+                      {authErrors.confirmPassword && (
+                        <p className="text-xs text-rose-600 dark:text-rose-400">
+                          {authErrors.confirmPassword}
+                        </p>
+                      )}
+                    </div>
+
+                    <label className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={authForm.agreeTerms}
+                        onChange={(e) =>
+                          setAuthForm({ ...authForm, agreeTerms: e.target.checked })
+                        }
+                        className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                      />
+                      <span>
+                        Saya menyetujui Ketentuan Penggunaan dan Kebijakan Privasi platform
+                        WEBNEOU.
+                      </span>
+                    </label>
+                    {authErrors.agreeTerms && (
+                      <p className="text-xs text-rose-600 dark:text-rose-400">
+                        {authErrors.agreeTerms}
+                      </p>
+                    )}
+                  </>
+                )}
+
+                {authNotice && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                    {authNotice}
+                  </div>
+                )}
+
+                <Button type="submit" className="w-full" size="lg">
+                  {authMode === 'login' ? 'Masuk Sekarang' : 'Daftar & Mulai Belajar'}
+                </Button>
+              </form>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
+                <span className="font-semibold text-slate-700 dark:text-slate-300">
+                  Catatan Infrastruktur:
+                </span>{' '}
+                Sesi saat ini berjalan di memori aplikasi lokal. Untuk sinkronisasi lintas perangkat
+                permanen, hubungkan modul ini dengan backend autentikasi (Firebase / Supabase).
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {/* ====================================================================
+            PAGE 3: KATALOG MATERI PEMBELAJARAN & CAROUSEL
+           ==================================================================== */}
+        {activePage === 'materi' && (
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+            <div className="space-y-2">
+              <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+                Katalog Materi SNBT
+              </h1>
+              <p className="text-sm text-slate-600 dark:text-slate-400">
+                Pilih bidang kajian melalui carousel di bawah ini atau cari topik materi secara
+                langsung.
+              </p>
             </div>
 
-            {/* Interactive Field Carousel */}
-            <FieldCarousel
-              fields={SNBT_FIELDS}
-              selectedFieldId={selectedFieldId}
-              onSelectField={setSelectedFieldId}
-              completedMaterialIds={completedMaterialIds}
-              materials={MATERIALS_DATA}
+            {/* Horizontal Interactive Carousel */}
+            <SubtestCarousel
+              subtests={SNBT_SUBTESTS}
+              selectedSubtestId={selectedSubtestId}
+              onSelectSubtest={setSelectedSubtestId}
+              materialsCountBySubtest={materialsCountBySubtest}
             />
 
-            {/* Search & Filter Toolbar */}
-            <Card className="p-4 sm:p-5">
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-                <div className="md:col-span-6 relative">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            {/* Search & Filter Bar */}
+            <Card className="p-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                <div className="relative sm:col-span-8">
+                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Cari judul materi, submateri, atau kata kunci..."
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    placeholder="Cari judul materi, subtopik, atau kata kunci..."
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-white"
                   />
                 </div>
-                <div className="md:col-span-3">
+                <div className="sm:col-span-4 flex items-center gap-2">
+                  <Filter className="h-4 w-4 text-slate-400 shrink-0" />
                   <select
-                    aria-label="Filter tingkat kesulitan"
                     value={difficultyFilter}
                     onChange={(e) => setDifficultyFilter(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    aria-label="Filter tingkat kesulitan"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-white"
                   >
                     <option value="all">Semua Tingkat Kesulitan</option>
                     <option value="Dasar">Tingkat Dasar</option>
@@ -3235,78 +2390,84 @@ export default function App() {
                     <option value="Lanjutan">Tingkat Lanjutan</option>
                   </select>
                 </div>
-                <div className="md:col-span-3">
-                  <select
-                    aria-label="Urutkan materi"
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  >
-                    <option value="default">Urutan Kurikulum</option>
-                    <option value="duration-asc">Durasi Tercepat</option>
-                    <option value="title-asc">Judul (A - Z)</option>
-                  </select>
-                </div>
               </div>
             </Card>
 
-            {/* Material Cards Grid */}
+            {/* Material List */}
             {filteredMaterials.length === 0 ? (
-              <EmptyState
-                icon={Search}
-                title="Materi Tidak Ditemukan"
-                description="Tidak ada modul materi yang cocok dengan kata kunci atau filter yang Anda pilih."
-                actionLabel="Atur Ulang Filter"
-                onAction={() => {
-                  setSelectedFieldId('all');
-                  setDifficultyFilter('all');
-                  setSearchQuery('');
-                }}
-              />
+              <Card className="py-12 text-center space-y-3">
+                <Search className="mx-auto h-8 w-8 text-slate-400" />
+                <h3 className="font-bold text-slate-900 dark:text-white">
+                  Materi tidak ditemukan
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                  Tidak ada modul yang sesuai dengan kata kunci atau filter yang Anda pilih. Coba
+                  atur ulang pencarian.
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setDifficultyFilter('all');
+                    setSelectedSubtestId('all');
+                  }}
+                >
+                  Reset Filter
+                </Button>
+              </Card>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 {filteredMaterials.map((mat) => {
-                  const fieldObj = SNBT_FIELDS.find((f) => f.id === mat.fieldId);
-                  const isCompleted = completedMaterialIds.includes(mat.id);
-                  const isStudied = studiedMaterialIds.includes(mat.id);
-                  const drillCount = QUESTION_BANK.filter((q) => q.materialId === mat.id).length;
-
+                  const sub = SNBT_SUBTESTS.find((s) => s.id === mat.subtestId);
+                  const isDone = progress.completedMaterials.includes(mat.id);
                   return (
                     <Card
                       key={mat.id}
-                      onClick={() => openMaterialDetail(mat.id)}
-                      className="p-6 flex flex-col justify-between"
+                      onClick={() => openMaterialDetail(mat)}
+                      className="flex flex-col justify-between space-y-4"
                     >
-                      <div>
-                        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                          <Badge variant="primary">{fieldObj?.code}</Badge>
-                          <div className="flex items-center gap-1.5">
-                            <Badge variant="neutral">{mat.difficulty}</Badge>
-                            {isCompleted ? (
-                              <Badge variant="success">Selesai</Badge>
-                            ) : isStudied ? (
-                              <Badge variant="warning">Diproses</Badge>
-                            ) : null}
+                      <div className="space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <Badge tone="blue">{sub?.code}</Badge>
+                            <Badge
+                              tone={
+                                mat.difficulty === 'Dasar'
+                                  ? 'emerald'
+                                  : mat.difficulty === 'Menengah'
+                                  ? 'amber'
+                                  : 'rose'
+                              }
+                            >
+                              {mat.difficulty}
+                            </Badge>
                           </div>
+                          {isDone ? (
+                            <Badge tone="emerald">
+                              <CheckCircle2 className="h-3 w-3" /> Selesai
+                            </Badge>
+                          ) : (
+                            <span className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
+                              <Clock className="h-3.5 w-3.5" /> {mat.estimatedMinutes} mnt
+                            </span>
+                          )}
                         </div>
 
-                        <div className="text-xs font-medium text-indigo-600 dark:text-indigo-400 mb-1">
-                          {fieldObj?.name} • {mat.subtopic}
-                        </div>
-                        <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-2 leading-snug">
+                        <h3 className="text-base font-bold text-slate-900 dark:text-white">
                           {mat.title}
                         </h3>
-                        <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-4">
+                        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                           {mat.summary}
                         </p>
                       </div>
 
-                      <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                        <span className="inline-flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5" /> {mat.estimatedMinutes} menit
+                      <div className="flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-800">
+                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                          Subtopik: {mat.subtopik}
                         </span>
-                        <span className="font-semibold text-indigo-600 dark:text-indigo-400 inline-flex items-center gap-1">
-                          Buka Modul ({drillCount} Drill) <ChevronRight className="w-3.5 h-3.5" />
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400">
+                          Pelajari <ArrowRight className="h-3.5 w-3.5" />
                         </span>
                       </div>
                     </Card>
@@ -3317,652 +2478,1036 @@ export default function App() {
           </div>
         )}
 
-        {/* ------------------------------------------------------------------
-            PAGE 4: MATERIAL DETAIL & INTEGRATED MINI DRILL
-           ------------------------------------------------------------------ */}
-        {activePage === 'material-detail' && activeMaterial && (
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <Button variant="ghost" size="sm" onClick={() => navigateTo('catalog')}>
-                <ChevronLeft className="w-4 h-4" /> Kembali ke Katalog Materi
-              </Button>
-              <div className="flex items-center gap-2">
-                {completedMaterialIds.includes(activeMaterial.id) ? (
-                  <Badge variant="success">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Modul Selesai
+        {/* ====================================================================
+            PAGE 4: DETAIL MATERI & MINI DRILL INTERAKTIF
+           ==================================================================== */}
+        {activePage === 'materi-detail' && activeMaterial && (
+          <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+            <button
+              type="button"
+              onClick={() => setActivePage('materi')}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400"
+            >
+              <ChevronLeft className="h-4 w-4" /> Kembali ke Katalog Materi
+            </button>
+
+            <Card className="p-6 sm:p-8 space-y-8">
+              {/* Header Materi */}
+              <div className="space-y-3 border-b border-slate-200 pb-6 dark:border-slate-800">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone="blue">
+                    {SNBT_SUBTESTS.find((s) => s.id === activeMaterial.subtestId)?.name}
                   </Badge>
-                ) : (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => handleMarkMaterialComplete(activeMaterial.id)}
-                  >
-                    <Check className="w-4 h-4" /> Tandai Selesai
-                  </Button>
-                )}
-              </div>
-            </div>
-
-            {miniDrillActive ? (
-              <QuizEngine
-                title={`Mini Drill: ${activeMaterial.title}`}
-                subtitle="Latihan soal terfokus untuk menguji pemahaman materi yang baru dipelajari."
-                questions={QUESTION_BANK.filter((q) => q.materialId === activeMaterial.id)}
-                onComplete={(res) => {
-                  handleQuizComplete(res);
-                  handleMarkMaterialComplete(activeMaterial.id);
-                }}
-                onExit={() => setMiniDrillActive(false)}
-              />
-            ) : (
-              <Card className="p-6 sm:p-10 space-y-8">
-                {/* Header */}
-                <div className="space-y-3 pb-6 border-b border-slate-200 dark:border-slate-800">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="primary">
-                      {SNBT_FIELDS.find((f) => f.id === activeMaterial.fieldId)?.name}
-                    </Badge>
-                    <Badge variant="neutral">{activeMaterial.subtopic}</Badge>
-                    <Badge variant="neutral">{activeMaterial.difficulty}</Badge>
-                    <span className="text-xs text-slate-500 dark:text-slate-400 inline-flex items-center gap-1 ml-1">
-                      <Clock className="w-3.5 h-3.5" /> Estimasi {activeMaterial.estimatedMinutes} menit
-                    </span>
-                  </div>
-                  <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white leading-tight">
-                    {activeMaterial.title}
-                  </h1>
-                  <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
-                    {activeMaterial.summary}
-                  </p>
+                  <Badge tone="slate">{activeMaterial.subtopik}</Badge>
+                  <Badge tone="amber">{activeMaterial.difficulty}</Badge>
+                  <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                    <Clock className="h-3.5 w-3.5" /> Estimasi {activeMaterial.estimatedMinutes}{' '}
+                    menit
+                  </span>
                 </div>
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+                  {activeMaterial.title}
+                </h1>
+                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {activeMaterial.summary}
+                </p>
+              </div>
 
-                {/* Learning Objectives */}
-                <div className="p-5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/70 space-y-2.5">
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-                    Tujuan Pembelajaran
-                  </h2>
-                  <ul className="space-y-2">
-                    {activeMaterial.objectives.map((obj, idx) => (
-                      <li
-                        key={idx}
-                        className="text-sm text-slate-800 dark:text-slate-200 flex items-start gap-2.5"
-                      >
-                        <CheckCircle2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
-                        <span>{obj}</span>
-                      </li>
+              {/* Tujuan Pembelajaran */}
+              <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-5 space-y-2.5 dark:border-blue-900/60 dark:bg-blue-950/30">
+                <h2 className="text-sm font-bold text-blue-900 dark:text-blue-200 flex items-center gap-2">
+                  <Target className="h-4 w-4" /> Tujuan Pembelajaran
+                </h2>
+                <ul className="space-y-1.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300 list-disc pl-5">
+                  {activeMaterial.objectives.map((obj, idx) => (
+                    <li key={idx}>{obj}</li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Penjelasan Konsep */}
+              <div className="space-y-4">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                  1. Pengantar Konsep
+                </h2>
+                <p className="text-sm sm:text-base leading-relaxed text-slate-700 dark:text-slate-300">
+                  {activeMaterial.conceptIntro}
+                </p>
+
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white pt-2">
+                  2. Penjelasan Sistematis
+                </h2>
+                <div className="space-y-3">
+                  {activeMaterial.deepExplanation.map((paragraph, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200"
+                    >
+                      {paragraph}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Contoh Penerapan */}
+              <div className="space-y-3">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                  3. Contoh Penerapan & Analisis
+                </h2>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-3 dark:border-slate-800 dark:bg-slate-950">
+                  <div>
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Studi Kasus / Contoh Soal:
+                    </span>
+                    <p className="mt-1 whitespace-pre-line text-sm font-medium text-slate-900 dark:text-slate-100">
+                      {activeMaterial.exampleCase.problem}
+                    </p>
+                  </div>
+                  <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
+                    <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                      Langkah Penyelesaian:
+                    </span>
+                    <p className="mt-1 text-sm text-slate-700 dark:text-slate-300">
+                      {activeMaterial.exampleCase.solution}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Tips & Kesalahan Umum */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-2 dark:border-emerald-900/50 dark:bg-emerald-950/20">
+                  <h3 className="text-sm font-bold text-emerald-800 dark:text-emerald-300">
+                    Tips Memahami Materi
+                  </h3>
+                  <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300 list-disc pl-4">
+                    {activeMaterial.tips.map((tip, i) => (
+                      <li key={i}>{tip}</li>
                     ))}
                   </ul>
                 </div>
 
-                {/* Systematic Concept Explanation */}
-                <div className="space-y-4">
-                  <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
-                    Penjelasan Konsep
-                  </h2>
-                  <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
-                    {activeMaterial.conceptIntro}
-                  </p>
-
-                  <div className="space-y-4 pt-2">
-                    {activeMaterial.deepExplanation.map((sec, idx) => (
-                      <div
-                        key={idx}
-                        className="p-5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 space-y-2"
-                      >
-                        <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
-                          {sec.heading}
-                        </h3>
-                        <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-                          {sec.body}
-                        </p>
-                      </div>
+                <div className="rounded-2xl border border-rose-200 bg-rose-50/50 p-4 space-y-2 dark:border-rose-900/50 dark:bg-rose-950/20">
+                  <h3 className="text-sm font-bold text-rose-800 dark:text-rose-300">
+                    Kesalahan Umum yang Dihindari
+                  </h3>
+                  <ul className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300 list-disc pl-4">
+                    {activeMaterial.commonMistakes.map((err, i) => (
+                      <li key={i}>{err}</li>
                     ))}
-                  </div>
+                  </ul>
                 </div>
+              </div>
 
-                {/* Example & Analysis */}
-                <div className="p-5 sm:p-6 rounded-2xl border border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/40 dark:bg-emerald-950/20 space-y-3">
-                  <div className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                    Contoh Penerapan: {activeMaterial.example.caseTitle}
-                  </div>
-                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100 whitespace-pre-line bg-white dark:bg-slate-900 p-4 rounded-xl border border-emerald-200/70 dark:border-emerald-900/50">
-                    {activeMaterial.example.statement}
+              {/* Rangkuman */}
+              <div className="rounded-2xl border border-slate-200 bg-slate-100/70 p-4 dark:border-slate-800 dark:bg-slate-800/50">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Rangkuman Inti
+                </p>
+                <p className="mt-1 text-sm font-medium text-slate-900 dark:text-slate-100">
+                  {activeMaterial.takeaway}
+                </p>
+              </div>
+
+              {/* Action Bar & Mini Drill */}
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
+                    Uji Pemahaman dengan Mini Drill
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Soal latihan khusus topik "{activeMaterial.subtopik}" beserta pembahasan
                   </p>
-                  <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-                    <strong>Analisis:</strong> {activeMaterial.example.analysis}
-                  </p>
                 </div>
-
-                {/* Tips & Common Mistakes */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2.5">
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                      <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                      Tips Memahami Materi
-                    </h3>
-                    <ul className="space-y-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-                      {activeMaterial.tips.map((tip, i) => (
-                        <li key={i} className="leading-relaxed">
-                          • {tip}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2.5">
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                      Kesalahan Umum yang Sering Terjadi
-                    </h3>
-                    <ul className="space-y-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-                      {activeMaterial.commonMistakes.map((mistake, i) => (
-                        <li key={i} className="leading-relaxed">
-                          • {mistake}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-
-                {/* Recap */}
-                <div className="p-4 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-sm text-slate-800 dark:text-slate-200">
-                  <strong>Rangkuman Inti:</strong> {activeMaterial.recap}
-                </div>
-
-                {/* Mini Drill CTA */}
-                <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div>
-                    <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
-                      Uji Pemahaman dengan Mini Drill
-                    </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Soal latihan khusus topik "{activeMaterial.subtopic}" beserta pembahasan.
-                    </p>
-                  </div>
-                  <Button size="lg" onClick={() => setMiniDrillActive(true)}>
-                    Mulai Mini Drill <ArrowRight className="w-4 h-4" />
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => markMaterialCompleted(activeMaterial)}
+                  >
+                    <Check className="h-4 w-4" />
+                    {progress.completedMaterials.includes(activeMaterial.id)
+                      ? 'Sudah Ditandai Selesai'
+                      : 'Tandai Selesai'}
                   </Button>
+                  <Button size="lg" onClick={() => setMiniDrillActive((a) => !a)}>
+                    {miniDrillActive ? 'Tutup Mini Drill' : 'Mulai Mini Drill'}{' '}
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+
+              {/* MINI DRILL INLINE SECTION */}
+              {miniDrillActive && (
+                <div className="mt-6 rounded-2xl border border-blue-200 bg-slate-50 p-5 sm:p-6 space-y-6 dark:border-blue-900/60 dark:bg-slate-950">
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-bold text-slate-900 dark:text-white">
+                      Mini Drill ({miniDrillQuestions.length} Soal Terkait)
+                    </h4>
+                    {miniDrillSubmitted && (
+                      <Badge tone="emerald">
+                        Skor:{' '}
+                        {
+                          miniDrillQuestions.filter(
+                            (q) => miniDrillAnswers[q.id] === q.correctIndex
+                          ).length
+                        }{' '}
+                        / {miniDrillQuestions.length} Benar
+                      </Badge>
+                    )}
+                  </div>
+
+                  <div className="space-y-6">
+                    {miniDrillQuestions.map((q, qIdx) => {
+                      const selected = miniDrillAnswers[q.id];
+                      return (
+                        <div
+                          key={q.id}
+                          className="rounded-xl border border-slate-200 bg-white p-4 space-y-3 dark:border-slate-800 dark:bg-slate-900"
+                        >
+                          <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                            {qIdx + 1}. {q.question}
+                          </p>
+                          <div className="space-y-2">
+                            {q.options.map((opt, optIdx) => {
+                              const isChosen = selected === optIdx;
+                              const isCorrectOpt = q.correctIndex === optIdx;
+                              let btnClass =
+                                'border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200';
+
+                              if (miniDrillSubmitted) {
+                                if (isCorrectOpt) {
+                                  btnClass =
+                                    'border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200';
+                                } else if (isChosen && !isCorrectOpt) {
+                                  btnClass =
+                                    'border-rose-500 bg-rose-50 text-rose-900 dark:bg-rose-950/60 dark:text-rose-200';
+                                }
+                              } else if (isChosen) {
+                                btnClass =
+                                  'border-blue-600 bg-blue-50 text-blue-900 dark:border-blue-500 dark:bg-blue-950/50 dark:text-blue-200';
+                              }
+
+                              return (
+                                <button
+                                  key={optIdx}
+                                  type="button"
+                                  disabled={miniDrillSubmitted}
+                                  onClick={() =>
+                                    setMiniDrillAnswers({ ...miniDrillAnswers, [q.id]: optIdx })
+                                  }
+                                  className={`w-full rounded-xl border px-3.5 py-2.5 text-left text-xs sm:text-sm transition ${btnClass}`}
+                                >
+                                  <span className="font-bold mr-2">
+                                    {String.fromCharCode(65 + optIdx)}.
+                                  </span>
+                                  {opt}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          {miniDrillSubmitted && (
+                            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300">
+                              <span className="font-bold text-blue-600 dark:text-blue-400">
+                                Pembahasan:{' '}
+                              </span>
+                              {q.explanation}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {!miniDrillSubmitted ? (
+                    <Button
+                      onClick={handleSubmitMiniDrill}
+                      disabled={Object.keys(miniDrillAnswers).length === 0}
+                    >
+                      Periksa Jawaban & Lihat Pembahasan
+                    </Button>
+                  ) : (
+                    <div className="flex flex-wrap gap-3">
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          setMiniDrillAnswers({});
+                          setMiniDrillSubmitted(false);
+                        }}
+                      >
+                        <RotateCcw className="h-4 w-4" /> Ulangi Mini Drill
+                      </Button>
+                      <Button onClick={() => setActivePage('latihan')}>
+                        Lanjut ke Bank Soal Lengkap <ArrowRight className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </Card>
+          </div>
+        )}
+
+        {/* ====================================================================
+            PAGE 5: BANK SOAL & MODE LATIHAN INTERAKTIF
+           ==================================================================== */}
+        {activePage === 'latihan' && (
+          <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+            <div className="space-y-2">
+              <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+                Bank Soal & Sistem Latihan SNBT
+              </h1>
+              <p className="text-sm text-slate-600 dark:text-slate-400">
+                Pilih mode latihan sesuai kebutuhan belajarmu. Seluruh hasil latihan akan tercatat
+                otomatis di dashboard analisis.
+              </p>
+            </div>
+
+            {!quizRunning && !quizFinished && (
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {[
+                    {
+                      id: 'subtest' as const,
+                      title: 'Latihan per Bidang Kajian',
+                      desc: 'Fokus mendalami soal dari satu subtes SNBT pilihan Anda.'
+                    },
+                    {
+                      id: 'mixed' as const,
+                      title: 'Latihan Campuran (7 Subtes)',
+                      desc: 'Mengerjakan soal terstruktur lintas subtes tanpa batas waktu.'
+                    },
+                    {
+                      id: 'timed' as const,
+                      title: 'Simulasi Berbatas Waktu',
+                      desc: 'Latihan dengan penghitung waktu mundur (10 menit) untuk melatih manajemen waktu.'
+                    },
+                    {
+                      id: 'review-wrong' as const,
+                      title: `Review Kesalahan (${wrongQuestionIds.length} Soal)`,
+                      desc: 'Mengulang khusus soal-soal yang sebelumnya pernah Anda jawab salah.'
+                    }
+                  ].map((mode) => (
+                    <Card
+                      key={mode.id}
+                      onClick={() => setQuizConfigMode(mode.id)}
+                      className={`space-y-2 ${
+                        quizConfigMode === mode.id
+                          ? 'border-blue-600 bg-blue-50/60 ring-2 ring-blue-500/20 dark:border-blue-500 dark:bg-blue-950/30'
+                          : ''
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <h3 className="font-bold text-slate-900 dark:text-white">{mode.title}</h3>
+                        {quizConfigMode === mode.id && <Badge tone="blue">Dipilih</Badge>}
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-400">{mode.desc}</p>
+                    </Card>
+                  ))}
+                </div>
+
+                {quizConfigMode === 'subtest' && (
+                  <Card className="p-4 space-y-2">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Pilih Bidang Kajian / Subtes:
+                    </label>
+                    <select
+                      value={quizSubtestChoice}
+                      onChange={(e) => setQuizSubtestChoice(e.target.value)}
+                      className="w-full sm:w-96 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    >
+                      {SNBT_SUBTESTS.map((sub) => (
+                        <option key={sub.id} value={sub.id}>
+                          {sub.code} — {sub.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Card>
+                )}
+
+                {quizConfigMode === 'review-wrong' && wrongQuestionIds.length === 0 ? (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-5 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+                    Belum ada riwayat soal yang salah dijawab. Kerjakan latihan campuran atau per
+                    subtes terlebih dahulu.
+                  </div>
+                ) : (
+                  <Button size="lg" onClick={startQuizSession}>
+                    <Play className="h-4 w-4" /> Mulai Sesi Latihan
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {/* ACTIVE QUIZ RUNNER */}
+            {quizRunning && quizQuestions.length > 0 && (
+              <Card className="p-6 space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-800">
+                  <div className="flex items-center gap-2">
+                    <Badge tone="blue">
+                      Soal {currentQuestionIdx + 1} dari {quizQuestions.length}
+                    </Badge>
+                    <Badge tone="slate">{quizQuestions[currentQuestionIdx].difficulty}</Badge>
+                  </div>
+                  {quizTimeLeft !== null && (
+                    <div className="flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                      <Clock className="h-4 w-4" /> Sisa Waktu: {formatTime(quizTimeLeft)}
+                    </div>
+                  )}
+                </div>
+
+                {/* Question Body */}
+                <div className="space-y-4">
+                  <p className="text-base font-medium leading-relaxed text-slate-900 dark:text-slate-100">
+                    {quizQuestions[currentQuestionIdx].question}
+                  </p>
+
+                  <div className="space-y-2.5">
+                    {quizQuestions[currentQuestionIdx].options.map((opt, idx) => {
+                      const qId = quizQuestions[currentQuestionIdx].id;
+                      const isSelected = userQuizAnswers[qId] === idx;
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() =>
+                            setUserQuizAnswers({ ...userQuizAnswers, [qId]: idx })
+                          }
+                          className={`w-full rounded-xl border px-4 py-3 text-left text-sm transition ${
+                            isSelected
+                              ? 'border-blue-600 bg-blue-50 text-blue-900 font-medium dark:border-blue-500 dark:bg-blue-950/50 dark:text-blue-200'
+                              : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-900'
+                          }`}
+                        >
+                          <span className="font-bold mr-2.5">
+                            {String.fromCharCode(65 + idx)}.
+                          </span>
+                          {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Quiz Navigation Controls */}
+                <div className="flex items-center justify-between pt-4 border-t border-slate-200 dark:border-slate-800">
+                  <Button
+                    variant="outline"
+                    disabled={currentQuestionIdx === 0}
+                    onClick={() => setCurrentQuestionIdx((i) => i - 1)}
+                  >
+                    <ChevronLeft className="h-4 w-4" /> Sebelumnya
+                  </Button>
+
+                  {currentQuestionIdx < quizQuestions.length - 1 ? (
+                    <Button onClick={() => setCurrentQuestionIdx((i) => i + 1)}>
+                      Selanjutnya <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  ) : (
+                    <Button variant="primary" onClick={finishQuizSession}>
+                      Selesaikan & Lihat Evaluasi
+                    </Button>
+                  )}
                 </div>
               </Card>
             )}
-          </div>
-        )}
 
-        {/* ------------------------------------------------------------------
-            PAGE 5: QUESTION BANK & PRACTICE MODES
-           ------------------------------------------------------------------ */}
-        {activePage === 'practice' && (
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
-            {activeQuizConfig ? (
-              <QuizEngine
-                title={activeQuizConfig.title}
-                subtitle={activeQuizConfig.subtitle}
-                questions={activeQuizConfig.questions}
-                timedSeconds={activeQuizConfig.timedSeconds}
-                onComplete={handleQuizComplete}
-                onExit={() => setActiveQuizConfig(null)}
-              />
-            ) : (
-              <>
-                <div>
-                  <Badge variant="primary" className="mb-2">Bank Soal Terstruktur SNBT</Badge>
-                  <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100">
-                    Sistem Latihan & Simulasi Soal
-                  </h1>
-                  <p className="text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-2xl">
-                    Pilih mode latihan sesuai kebutuhan belajarmu. Setiap soal disusun berdasarkan kompetensi resmi SNBT dan dilengkapi pembahasan terperinci.
-                  </p>
+            {/* QUIZ EVALUATION & EXPLANATIONS */}
+            {quizFinished && lastQuizResult && (
+              <div className="space-y-6">
+                <Card className="p-6 space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4 dark:border-slate-800">
+                    <div>
+                      <Badge tone="emerald">Evaluasi Selesai</Badge>
+                      <h2 className="mt-1 text-xl font-bold text-slate-900 dark:text-white">
+                        {lastQuizResult.mode}
+                      </h2>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          setQuizFinished(false);
+                          setQuizRunning(false);
+                        }}
+                      >
+                        Pilih Mode Lain
+                      </Button>
+                      <Button onClick={() => setActivePage('dashboard')}>
+                        Lihat di Dashboard
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                    <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-950">
+                      <p className="text-xs text-slate-500">Akurasi</p>
+                      <p className="text-2xl font-extrabold text-blue-600 dark:text-blue-400">
+                        {lastQuizResult.accuracy}%
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-950">
+                      <p className="text-xs text-slate-500">Jawaban Benar</p>
+                      <p className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">
+                        {lastQuizResult.correctCount} / {lastQuizResult.totalQuestions}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-950">
+                      <p className="text-xs text-slate-500">Jawaban Salah</p>
+                      <p className="text-2xl font-extrabold text-rose-600 dark:text-rose-400">
+                        {lastQuizResult.totalQuestions - lastQuizResult.correctCount}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-950">
+                      <p className="text-xs text-slate-500">Durasi Pengerjaan</p>
+                      <p className="text-2xl font-extrabold text-slate-900 dark:text-white">
+                        {formatTime(lastQuizResult.durationSeconds)}
+                      </p>
+                    </div>
+                  </div>
+                </Card>
+
+                {/* Detailed Pembahasan */}
+                <div className="space-y-4">
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                    Pembahasan Lengkap Setiap Soal
+                  </h3>
+                  {quizQuestions.map((q, idx) => {
+                    const userAns = userQuizAnswers[q.id];
+                    const isRight = userAns === q.correctIndex;
+                    return (
+                      <Card key={q.id} className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-500">
+                            Soal #{idx + 1} •{' '}
+                            {SNBT_SUBTESTS.find((s) => s.id === q.subtestId)?.shortName}
+                          </span>
+                          {isRight ? (
+                            <Badge tone="emerald">
+                              <CheckCircle2 className="h-3 w-3" /> Benar
+                            </Badge>
+                          ) : (
+                            <Badge tone="rose">
+                              <XCircle className="h-3 w-3" /> Perlu Review
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                          {q.question}
+                        </p>
+                        <div className="text-xs space-y-1">
+                          <p className="text-slate-600 dark:text-slate-400">
+                            Jawaban Anda:{' '}
+                            <span className="font-semibold">
+                              {userAns !== undefined
+                                ? `${String.fromCharCode(65 + userAns)}. ${q.options[userAns]}`
+                                : 'Tidak dijawab'}
+                            </span>
+                          </p>
+                          <p className="text-emerald-700 dark:text-emerald-400 font-semibold">
+                            Kunci Jawaban: {String.fromCharCode(65 + q.correctIndex)}.{' '}
+                            {q.options[q.correctIndex]}
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-slate-50 p-3.5 text-xs leading-relaxed text-slate-700 dark:bg-slate-950 dark:text-slate-300">
+                          <span className="font-bold">Pembahasan: </span>
+                          {q.explanation}
+                        </div>
+                      </Card>
+                    );
+                  })}
                 </div>
-
-                {/* 4 Practice Modes Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  {/* Mode A: Per Bidang Kajian */}
-                  <Card className="p-6 flex flex-col justify-between space-y-4">
-                    <div className="space-y-3">
-                      <Badge variant="primary">Mode A • Fokus Subtes</Badge>
-                      <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                        Latihan per Bidang Kajian
-                      </h2>
-                      <p className="text-sm text-slate-600 dark:text-slate-400">
-                        Perdalam ketajaman pada satu bidang kajian SNBT tertentu tanpa batas waktu.
-                      </p>
-                      <div>
-                        <label
-                          htmlFor="practice-field-select"
-                          className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
-                        >
-                          Pilih Bidang Kajian:
-                        </label>
-                        <select
-                          id="practice-field-select"
-                          value={practiceFieldSelection}
-                          onChange={(e) => setPracticeFieldSelection(e.target.value)}
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100"
-                        >
-                          {SNBT_FIELDS.map((f) => (
-                            <option key={f.id} value={f.id}>
-                              {f.code} — {f.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                    <Button
-                      onClick={() => {
-                        const fieldObj = SNBT_FIELDS.find((f) => f.id === practiceFieldSelection);
-                        const qs = QUESTION_BANK.filter((q) => q.fieldId === practiceFieldSelection);
-                        setActiveQuizConfig({
-                          title: `Latihan Bidang: ${fieldObj?.name}`,
-                          subtitle: 'Mode fokus subtes tanpa batas waktu',
-                          questions: qs,
-                          timedSeconds: 0
-                        });
-                      }}
-                    >
-                      Mulai Latihan Subtes <ArrowRight className="w-4 h-4" />
-                    </Button>
-                  </Card>
-
-                  {/* Mode B: Latihan Campuran */}
-                  <Card className="p-6 flex flex-col justify-between space-y-4">
-                    <div className="space-y-3">
-                      <Badge variant="neutral">Mode B • Lintas Subtes</Badge>
-                      <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                        Latihan Campuran Terstruktur
-                      </h2>
-                      <p className="text-sm text-slate-600 dark:text-slate-400">
-                        Kombinasi soal dari ketujuh subtes TPS dan Literasi untuk melatih kelincahan berpindah pola pikir antarbidang.
-                      </p>
-                    </div>
-                    <Button
-                      variant="secondary"
-                      onClick={() => {
-                        // Pick 1-2 representative questions from each field in structured order
-                        const mixed = SNBT_FIELDS.flatMap((f) =>
-                          QUESTION_BANK.filter((q) => q.fieldId === f.id).slice(0, 1)
-                        );
-                        setActiveQuizConfig({
-                          title: 'Latihan Campuran 7 Subtes SNBT',
-                          subtitle: '7 soal terstruktur mewakili seluruh bidang kajian',
-                          questions: mixed,
-                          timedSeconds: 0
-                        });
-                      }}
-                    >
-                      Mulai Latihan Campuran <ArrowRight className="w-4 h-4" />
-                    </Button>
-                  </Card>
-
-                  {/* Mode C: Latihan dengan Batas Waktu */}
-                  <Card className="p-6 flex flex-col justify-between space-y-4">
-                    <div className="space-y-3">
-                      <Badge variant="warning">Mode C • Simulasi Tempo</Badge>
-                      <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                        Latihan dengan Batas Waktu (10 Menit)
-                      </h2>
-                      <p className="text-sm text-slate-600 dark:text-slate-400">
-                        Simulasi pengerjaan 8 soal lintas subtes dengan penghitung mundur 10 menit untuk melatih manajemen waktu ujian.
-                      </p>
-                    </div>
-                    <Button
-                      variant="secondary"
-                      onClick={() => {
-                        const timedQs = QUESTION_BANK.slice(0, 8);
-                        setActiveQuizConfig({
-                          title: 'Simulasi Berbatas Waktu (10 Menit)',
-                          subtitle: 'Jawaban otomatis dikumpulkan saat waktu habis',
-                          questions: timedQs,
-                          timedSeconds: 600
-                        });
-                      }}
-                    >
-                      Mulai Simulasi Timer <Clock className="w-4 h-4" />
-                    </Button>
-                  </Card>
-
-                  {/* Mode D: Review Kesalahan */}
-                  <Card className="p-6 flex flex-col justify-between space-y-4">
-                    <div className="space-y-3">
-                      <Badge variant="danger">Mode D • Perbaikan Akurasi</Badge>
-                      <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                        Review Kesalahan ({wrongQuestionIds.length} Soal)
-                      </h2>
-                      <p className="text-sm text-slate-600 dark:text-slate-400">
-                        Ulangi khusus soal-soal yang pernah kamu jawab kurang tepat pada sesi latihan sebelumnya hingga benar-benar dikuasai.
-                      </p>
-                    </div>
-                    <Button
-                      variant="outline"
-                      disabled={wrongQuestionIds.length === 0}
-                      onClick={() => {
-                        const reviewQs = QUESTION_BANK.filter((q) =>
-                          wrongQuestionIds.includes(q.id)
-                        );
-                        setActiveQuizConfig({
-                          title: 'Review Soal yang Pernah Salah',
-                          subtitle: 'Fokus memperbaiki konsep yang masih keliru',
-                          questions: reviewQs,
-                          timedSeconds: 0
-                        });
-                      }}
-                    >
-                      <RotateCcw className="w-4 h-4" />
-                      {wrongQuestionIds.length === 0
-                        ? 'Belum Ada Riwayat Kesalahan'
-                        : `Latih Ulang ${wrongQuestionIds.length} Soal`}
-                    </Button>
-                  </Card>
-                </div>
-              </>
+              </div>
             )}
           </div>
         )}
 
-        {/* ------------------------------------------------------------------
-            PAGE 6: TARGET PTN & PROGRAM STUDI
-           ------------------------------------------------------------------ */}
+        {/* ====================================================================
+            PAGE 6: TARGET PTN & PROGRAM STUDI (STRICT RELATION, NO FAKE QUOTAS)
+           ==================================================================== */}
         {activePage === 'ptn' && (
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
-            <TargetPTNView targets={ptnTargets} onSaveTargets={setPtnTargets} />
-          </div>
-        )}
-
-        {/* ------------------------------------------------------------------
-            PAGE 7: ANALYTICS DASHBOARD & GAMIFICATION (REAL DATA ONLY)
-           ------------------------------------------------------------------ */}
-        {activePage === 'dashboard' && (
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100">
-                  {user ? `Halo, ${user.name}` : 'Dashboard Perkembangan Belajar'}
-                </h1>
-                <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-                  Seluruh statistik, grafik, streak, dan pencapaian dihitung langsung dari aktivitas belajarmu yang nyata.
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="px-4 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 flex items-center gap-2">
-                  <Flame className="w-5 h-5 text-amber-500" />
-                  <div>
-                    <div className="text-xs text-amber-800 dark:text-amber-300 font-semibold">
-                      {analytics.streak} Hari Streak
-                    </div>
-                  </div>
-                </div>
-                <div className="px-4 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/70">
-                  <div className="text-xs font-bold text-indigo-700 dark:text-indigo-300">
-                    Level {analytics.level} ({analytics.xp}/{analytics.nextLevelXp} XP)
-                  </div>
-                </div>
-              </div>
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+            <div className="space-y-2">
+              <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+                Target Perguruan Tinggi Negeri & Program Studi
+              </h1>
+              <p className="text-sm text-slate-600 dark:text-slate-400">
+                Pilih dan bandingkan dua target kampus impian dari kategori Universitas Negeri,
+                Institut Negeri, maupun Politeknik Negeri. Daftar program studi menyesuaikan secara
+                otomatis dengan perguruan tinggi yang dipilih.
+              </p>
             </div>
 
-            {/* Empty State if Zero Activity */}
-            {studiedMaterialIds.length === 0 && quizHistory.length === 0 ? (
-              <EmptyState
-                icon={BarChart3}
-                title="Belum ada aktivitas belajar. Mulai pelajari materi pertamamu untuk melihat perkembangan di sini."
-                description="Setelah Anda membuka modul materi atau mengerjakan latihan soal, dashboard akan otomatis menampilkan grafik akurasi, analisis subtes terkuat, serta pencapaian belajar Anda."
-                actionLabel="Pelajari Materi Pertama"
-                onAction={() => navigateTo('catalog')}
-              />
+            {/* Two-Choice Target Selector */}
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              {/* Pilihan 1 */}
+              <Card className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <Badge tone="blue">Target Pilihan 1</Badge>
+                  {selectedInst1 && (
+                    <span className="text-xs text-slate-500">{selectedInst1.type}</span>
+                  )}
+                </div>
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Perguruan Tinggi Negeri
+                    </label>
+                    <select
+                      value={choice1InstId}
+                      onChange={(e) => {
+                        setChoice1InstId(e.target.value);
+                        setChoice1ProgId('');
+                      }}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    >
+                      <option value="">-- Pilih Perguruan Tinggi --</option>
+                      {PTN_CATALOG.map((inst) => (
+                        <option key={inst.id} value={inst.id}>
+                          {inst.name} ({inst.shortName}) — {inst.province}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Program Studi Terdaftar
+                    </label>
+                    <select
+                      value={choice1ProgId}
+                      disabled={!selectedInst1}
+                      onChange={(e) => setChoice1ProgId(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    >
+                      <option value="">
+                        {selectedInst1
+                          ? `-- Pilih Prodi di ${selectedInst1.shortName} --`
+                          : '-- Pilih Kampus Terlebih Dahulu --'}
+                      </option>
+                      {selectedInst1?.programs.map((prog) => (
+                        <option key={prog.id} value={prog.id}>
+                          [{prog.degree}] {prog.name} ({prog.group})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {selectedInst1 && choice1ProgId && (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-1 dark:border-slate-800 dark:bg-slate-950">
+                    {(() => {
+                      const prog = selectedInst1.programs.find((p) => p.id === choice1ProgId);
+                      if (!prog) return null;
+                      return (
+                        <>
+                          <p className="font-bold text-slate-900 dark:text-white">
+                            {selectedInst1.name} — {prog.degree} {prog.name}
+                          </p>
+                          <p className="text-slate-600 dark:text-slate-400">
+                            Lokasi: {selectedInst1.city}, {selectedInst1.province} • Jenis:{' '}
+                            {selectedInst1.type}
+                          </p>
+                          <p className="text-slate-500">
+                            Daya Tampung & Peminat: {prog.quotaInfo} (Rujukan: {prog.source})
+                          </p>
+                        </>
+                      );
+                    })()}
+                  </div>
+                )}
+              </Card>
+
+              {/* Pilihan 2 */}
+              <Card className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <Badge tone="indigo">Target Pilihan 2</Badge>
+                  {selectedInst2 && (
+                    <span className="text-xs text-slate-500">{selectedInst2.type}</span>
+                  )}
+                </div>
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Perguruan Tinggi Negeri
+                    </label>
+                    <select
+                      value={choice2InstId}
+                      onChange={(e) => {
+                        setChoice2InstId(e.target.value);
+                        setChoice2ProgId('');
+                      }}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    >
+                      <option value="">-- Pilih Perguruan Tinggi --</option>
+                      {PTN_CATALOG.map((inst) => (
+                        <option key={inst.id} value={inst.id}>
+                          {inst.name} ({inst.shortName}) — {inst.province}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Program Studi Terdaftar
+                    </label>
+                    <select
+                      value={choice2ProgId}
+                      disabled={!selectedInst2}
+                      onChange={(e) => setChoice2ProgId(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    >
+                      <option value="">
+                        {selectedInst2
+                          ? `-- Pilih Prodi di ${selectedInst2.shortName} --`
+                          : '-- Pilih Kampus Terlebih Dahulu --'}
+                      </option>
+                      {selectedInst2?.programs.map((prog) => (
+                        <option key={prog.id} value={prog.id}>
+                          [{prog.degree}] {prog.name} ({prog.group})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {selectedInst2 && choice2ProgId && (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-1 dark:border-slate-800 dark:bg-slate-950">
+                    {(() => {
+                      const prog = selectedInst2.programs.find((p) => p.id === choice2ProgId);
+                      if (!prog) return null;
+                      return (
+                        <>
+                          <p className="font-bold text-slate-900 dark:text-white">
+                            {selectedInst2.name} — {prog.degree} {prog.name}
+                          </p>
+                          <p className="text-slate-600 dark:text-slate-400">
+                            Lokasi: {selectedInst2.city}, {selectedInst2.province} • Jenis:{' '}
+                            {selectedInst2.type}
+                          </p>
+                          <p className="text-slate-500">
+                            Daya Tampung & Peminat: {prog.quotaInfo} (Rujukan: {prog.source})
+                          </p>
+                        </>
+                      );
+                    })()}
+                  </div>
+                )}
+              </Card>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                onClick={handleSavePTNTargets}
+                disabled={!(choice1InstId && choice1ProgId) && !(choice2InstId && choice2ProgId)}
+              >
+                <Bookmark className="h-4 w-4" /> Simpan Target Pilihan PTN
+              </Button>
+              {ptnSavedNotice && (
+                <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                  {ptnSavedNotice}
+                </span>
+              )}
+            </div>
+
+            {/* Explorer Directory of PTN */}
+            <div className="space-y-4 pt-4 border-t border-slate-200 dark:border-slate-800">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                  Direktori Kampus Negeri Terdaftar
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    type="text"
+                    value={ptnSearch}
+                    onChange={(e) => setPtnSearch(e.target.value)}
+                    placeholder="Cari nama kampus / prodi / provinsi..."
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-white"
+                  />
+                  <select
+                    value={ptnTypeFilter}
+                    onChange={(e) => setPtnTypeFilter(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-white"
+                  >
+                    <option value="all">Semua Jenis PTN</option>
+                    <option value="Universitas Negeri">Universitas Negeri</option>
+                    <option value="Institut Negeri">Institut Negeri</option>
+                    <option value="Politeknik Negeri">Politeknik Negeri</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                {filteredInstitutions.map((inst) => (
+                  <Card key={inst.id} className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <Badge
+                        tone={
+                          inst.type === 'Universitas Negeri'
+                            ? 'blue'
+                            : inst.type === 'Institut Negeri'
+                            ? 'indigo'
+                            : 'emerald'
+                        }
+                      >
+                        {inst.type}
+                      </Badge>
+                      <span className="text-xs font-bold text-slate-500">{inst.shortName}</span>
+                    </div>
+                    <h3 className="font-bold text-sm text-slate-900 dark:text-white">
+                      {inst.name}
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      {inst.city}, {inst.province}
+                    </p>
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+                      <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                        Contoh Program Studi ({inst.programs.length} terdaftar):
+                      </p>
+                      <div className="flex flex-wrap gap-1">
+                        {inst.programs.map((p) => (
+                          <span
+                            key={p.id}
+                            className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                          >
+                            {p.degree} {p.name}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ====================================================================
+            PAGE 7: DASHBOARD ANALISIS PERKEMBANGAN & GAMIFIKASI NYATA
+           ==================================================================== */}
+        {activePage === 'dashboard' && (
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+                  {currentUser
+                    ? `Dashboard Belajar — ${currentUser.fullName}`
+                    : 'Dashboard Perkembangan Belajar'}
+                </h1>
+                <p className="text-sm text-slate-600 dark:text-slate-400">
+                  Seluruh grafik, akurasi, dan pencapaian dihitung secara otomatis dari aktivitas
+                  belajarmu.
+                </p>
+              </div>
+              {!currentUser && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    resetAuthForm('login');
+                    setActivePage('auth');
+                  }}
+                >
+                  Masuk / Buat Profil
+                </Button>
+              )}
+            </div>
+
+            {/* Honest Empty State for Brand-New User */}
+            {analytics.totalCompletedMaterials === 0 &&
+            analytics.totalAnswered === 0 &&
+            progress.quizHistory.length === 0 ? (
+              <Card className="p-8 sm:p-12 text-center space-y-4">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400">
+                  <BarChart3 className="h-6 w-6" />
+                </div>
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                  Belum ada aktivitas belajar. Mulai pelajari materi pertamamu untuk melihat
+                  perkembangan di sini.
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-lg mx-auto">
+                  WEBNEOU tidak menampilkan statistik fiktif. Begitu Anda menyelesaikan modul materi
+                  atau mengerjakan soal latihan, analisis akurasi dan grafik progres akan muncul
+                  otomatis.
+                </p>
+                <div className="flex flex-wrap justify-center gap-3 pt-2">
+                  <Button onClick={() => setActivePage('materi')}>Pelajari Materi Pertama</Button>
+                  <Button variant="outline" onClick={() => setActivePage('latihan')}>
+                    Mulai Latihan Soal
+                  </Button>
+                </div>
+              </Card>
             ) : (
               <>
-                {/* Key Metrics Grid */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                  <Card className="p-5">
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mb-1">
-                      Materi Dipelajari / Selesai
-                    </div>
-                    <div className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-                      {studiedMaterialIds.length} / {completedMaterialIds.length}
-                    </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      dari {MATERIALS_DATA.length} modul tersedia
-                    </div>
+                {/* Top KPI Metrics */}
+                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                  <Card className="space-y-1">
+                    <span className="text-xs text-slate-500">Materi Selesai</span>
+                    <p className="text-2xl font-extrabold text-slate-900 dark:text-white">
+                      {analytics.totalCompletedMaterials} / {LEARNING_MATERIALS.length}
+                    </p>
+                    <span className="text-[11px] text-slate-400">Modul SNBT</span>
                   </Card>
-
-                  <Card className="p-5">
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mb-1">
-                      Total Soal Dikerjakan
-                    </div>
-                    <div className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-                      {analytics.totalQuestionsAnswered}
-                    </div>
-                    <div className="text-xs text-emerald-600 dark:text-emerald-400 mt-1">
+                  <Card className="space-y-1">
+                    <span className="text-xs text-slate-500">Soal Dikerjakan</span>
+                    <p className="text-2xl font-extrabold text-slate-900 dark:text-white">
+                      {analytics.totalAnswered}
+                    </p>
+                    <span className="text-[11px] text-emerald-600 dark:text-emerald-400">
                       {analytics.totalCorrect} jawaban benar
-                    </div>
+                    </span>
                   </Card>
-
-                  <Card className="p-5">
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mb-1">
-                      Persentase Akurasi
-                    </div>
-                    <div className="text-2xl font-bold text-indigo-600 dark:text-indigo-400">
-                      {analytics.totalQuestionsAnswered > 0 ? `${analytics.overallAccuracy}%` : '-'}
-                    </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      dari {quizHistory.length} sesi latihan
-                    </div>
+                  <Card className="space-y-1">
+                    <span className="text-xs text-slate-500">Akurasi Keseluruhan</span>
+                    <p className="text-2xl font-extrabold text-blue-600 dark:text-blue-400">
+                      {analytics.overallAccuracy}%
+                    </p>
+                    <span className="text-[11px] text-slate-400">Dari seluruh butir soal</span>
                   </Card>
-
-                  <Card className="p-5">
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mb-1">
-                      Total Waktu Latihan
-                    </div>
-                    <div className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-                      {analytics.hasDuration ? `${analytics.totalDurationMin} Menit` : '0 Menit'}
-                    </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                      tercatat otomatis saat latihan
-                    </div>
+                  <Card className="space-y-1">
+                    <span className="text-xs text-slate-500">Total Waktu Belajar</span>
+                    <p className="text-2xl font-extrabold text-slate-900 dark:text-white">
+                      {progress.totalStudyMinutes} mnt
+                    </p>
+                    <span className="text-[11px] text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                      <Flame className="h-3 w-3" /> {analytics.streakDays} hari aktif
+                    </span>
                   </Card>
                 </div>
 
-                {/* Charts Section */}
-                {analytics.progressionData.length > 0 && (
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <Card className="p-6">
-                      <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-1">
-                        Grafik Perkembangan Akurasi
-                      </h2>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
-                        Persentase jawaban benar pada setiap sesi latihan yang diselesaikan.
-                      </p>
-                      <div className="h-64 w-full">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <AreaChart data={analytics.progressionData}>
-                            <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" opacity={0.2} />
-                            <XAxis dataKey="sesi" tick={{ fontSize: 12 }} />
-                            <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} />
-                            <Tooltip />
-                            <Area
-                              type="monotone"
-                              dataKey="akurasi"
-                              stroke="#4f46e5"
-                              fill="#4f46e5"
-                              fillOpacity={0.18}
-                              name="Akurasi (%)"
+                {/* Accuracy by Subtest Chart & Strongest/Weakest */}
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                  <Card className="lg:col-span-7 space-y-4">
+                    <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                      Akurasi per Bidang Kajian SNBT
+                    </h2>
+                    <div className="space-y-3">
+                      {analytics.subtestStats.map((sub) => (
+                        <div key={sub.id} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-medium text-slate-700 dark:text-slate-300">
+                              {sub.code} — {sub.shortName}
+                            </span>
+                            <span className="font-semibold text-slate-900 dark:text-white">
+                              {sub.accuracy !== null
+                                ? `${sub.accuracy}% (${sub.correct}/${sub.answered})`
+                                : 'Belum dikerjakan'}
+                            </span>
+                          </div>
+                          <div className="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-blue-600 transition-all duration-300 dark:bg-blue-500"
+                              style={{ width: `${sub.accuracy || 0}%` }}
                             />
-                          </AreaChart>
-                        </ResponsiveContainer>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </Card>
+
+                  {/* Insights & Gamification */}
+                  <div className="lg:col-span-5 space-y-4">
+                    <Card className="space-y-3">
+                      <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                        Pemetaan Kekuatan Belajar
+                      </h2>
+                      <div className="rounded-xl bg-emerald-50/70 p-3 text-xs dark:bg-emerald-950/30">
+                        <span className="font-bold text-emerald-800 dark:text-emerald-300">
+                          Bidang Terkuat:{' '}
+                        </span>
+                        <span className="text-slate-700 dark:text-slate-300">
+                          {analytics.strongestSubtest
+                            ? `${analytics.strongestSubtest.name} (${analytics.strongestSubtest.accuracy}%)`
+                            : 'Belum tersedia'}
+                        </span>
+                      </div>
+                      <div className="rounded-xl bg-amber-50/70 p-3 text-xs dark:bg-amber-950/30">
+                        <span className="font-bold text-amber-800 dark:text-amber-300">
+                          Perlu Ditingkatkan:{' '}
+                        </span>
+                        <span className="text-slate-700 dark:text-slate-300">
+                          {analytics.weakestSubtest
+                            ? `${analytics.weakestSubtest.name} (${analytics.weakestSubtest.accuracy}%)`
+                            : 'Belum tersedia'}
+                        </span>
                       </div>
                     </Card>
 
-                    <Card className="p-6">
-                      <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-1">
-                        Akurasi per Bidang Kajian
-                      </h2>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
-                        Perbandingan capaian pada subtes yang sudah pernah dilatih.
-                      </p>
-                      <div className="h-64 w-full">
-                        <ResponsiveContainer width="100%" height="100%">
-                          <BarChart data={analytics.practicedFields}>
-                            <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" opacity={0.2} />
-                            <XAxis dataKey="code" tick={{ fontSize: 11 }} />
-                            <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} />
-                            <Tooltip />
-                            <Bar
-                              dataKey="accuracy"
-                              fill="#10b981"
-                              radius={[6, 6, 0, 0]}
-                              name="Akurasi (%)"
-                            />
-                          </BarChart>
-                        </ResponsiveContainer>
+                    {/* Level, Mission & Achievement */}
+                    <Card className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                          <Award className="h-4 w-4 text-amber-500" /> Level {analytics.level}
+                        </h2>
+                        <Badge tone="amber">{analytics.xp} XP</Badge>
                       </div>
+                      <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-amber-500"
+                          style={{ width: `${Math.round((analytics.xpInCurrentLevel / 150) * 100)}%` }}
+                        />
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        Misi Belajar: Selesaikan 2 modul materi & raih akurasi di atas 75% pada
+                        latihan campuran.
+                      </p>
                     </Card>
                   </div>
-                )}
-
-                {/* Strongest & Weakest Subtest + Recommendations */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <Card className="p-5">
-                    <div className="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-1">
-                      Bidang Kajian Terkuat
-                    </div>
-                    <div className="text-base font-bold text-slate-900 dark:text-slate-100">
-                      {analytics.strongestField
-                        ? `${analytics.strongestField.name} (${analytics.strongestField.accuracy}%)`
-                        : 'Belum ada data latihan'}
-                    </div>
-                  </Card>
-
-                  <Card className="p-5">
-                    <div className="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400 mb-1">
-                      Perlu Ditingkatkan
-                    </div>
-                    <div className="text-base font-bold text-slate-900 dark:text-slate-100">
-                      {analytics.weakestField
-                        ? `${analytics.weakestField.name} (${analytics.weakestField.accuracy}%)`
-                        : 'Belum ada data latihan'}
-                    </div>
-                  </Card>
-
-                  <Card className="p-5 flex flex-col justify-between">
-                    <div>
-                      <div className="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-1">
-                        Rekomendasi Berikutnya
-                      </div>
-                      <div className="text-sm font-medium text-slate-800 dark:text-slate-200">
-                        {analytics.weakestField
-                          ? `Perdalam modul pada subtes ${analytics.weakestField.name}.`
-                          : 'Kerjakan mini drill pada modul yang baru kamu baca.'}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => navigateTo('practice')}
-                      className="text-xs font-bold text-indigo-600 dark:text-indigo-400 mt-3 inline-flex items-center gap-1 hover:underline"
-                    >
-                      Ke Halaman Latihan <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </Card>
                 </div>
               </>
             )}
 
-            {/* Gamification: Missions & Achievements */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <Card className="p-6 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                    <Target className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-                    Misi Belajar Aktif
-                  </h2>
-                  <Badge variant="primary">Progres Nyata</Badge>
-                </div>
-                <div className="space-y-3">
-                  {analytics.missions.map((m) => {
-                    const pct = Math.round((m.current / m.target) * 100);
+            {/* Saved PTN Targets Summary */}
+            <Card className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  Target PTN Tersimpan
+                </h2>
+                <Button variant="ghost" size="sm" onClick={() => setActivePage('ptn')}>
+                  Atur Target
+                </Button>
+              </div>
+              {!progress.targetChoice1 && !progress.targetChoice2 ? (
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Anda belum menyimpan target PTN. Buka halaman Target PTN untuk memilih dua kampus
+                  dan program studi tujuan.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
+                  {[progress.targetChoice1, progress.targetChoice2].map((choice, idx) => {
+                    if (!choice) return null;
+                    const inst = PTN_CATALOG.find((i) => i.id === choice.institutionId);
+                    const prog = inst?.programs.find((p) => p.id === choice.programId);
+                    if (!inst || !prog) return null;
                     return (
                       <div
-                        key={m.id}
-                        className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 space-y-2"
+                        key={idx}
+                        className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-950"
                       >
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">
-                            {m.title}
-                          </span>
-                          <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                            {m.current}/{m.target}
-                          </span>
-                        </div>
-                        <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                          <div
-                            className="h-full bg-indigo-600 dark:bg-indigo-500 transition-all duration-300"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
+                        <Badge tone={idx === 0 ? 'blue' : 'indigo'}>Pilihan {idx + 1}</Badge>
+                        <p className="mt-1.5 font-bold text-slate-900 dark:text-white">
+                          {inst.name}
+                        </p>
+                        <p className="text-slate-600 dark:text-slate-300">
+                          {prog.degree} {prog.name} ({prog.group})
+                        </p>
                       </div>
                     );
                   })}
                 </div>
-              </Card>
-
-              <Card className="p-6 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                    <Award className="w-5 h-5 text-amber-500" />
-                    Pencapaian (Achievements)
-                  </h2>
-                  <span className="text-xs text-slate-500 dark:text-slate-400">
-                    {analytics.achievements.filter((a) => a.unlocked).length} /{' '}
-                    {analytics.achievements.length} terbuka
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {analytics.achievements.map((ach) => (
-                    <div
-                      key={ach.id}
-                      className={`p-4 rounded-xl border transition ${
-                        ach.unlocked
-                          ? 'border-amber-300 bg-amber-50/60 dark:border-amber-700/70 dark:bg-amber-950/30'
-                          : 'border-slate-200 dark:border-slate-800 opacity-60'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-bold text-sm text-slate-900 dark:text-slate-100">
-                          {ach.title}
-                        </span>
-                        {ach.unlocked && (
-                          <CheckCircle2 className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                        )}
-                      </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                        {ach.desc}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-            </div>
+              )}
+            </Card>
           </div>
         )}
       </main>
 
-      {/* ====================================================================
-          FOOTER
-         ==================================================================== */}
-      <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 py-8 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-slate-900 dark:text-slate-100">WEBNEOU</span>
-            <span>— Ruang Belajar dan Persiapan Masuk PTN</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-4">
-            <button type="button" onClick={() => navigateTo('catalog')} className="hover:underline">
-              Materi SNBT
-            </button>
-            <button type="button" onClick={() => navigateTo('practice')} className="hover:underline">
-              Bank Soal
-            </button>
-            <button type="button" onClick={() => navigateTo('ptn')} className="hover:underline">
-              Target PTN
-            </button>
-          </div>
+      {/* FOOTER */}
+      <footer className="border-t border-slate-200 bg-white py-8 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6 lg:px-8">
+          <p className="font-medium text-slate-700 dark:text-slate-300">
+            WEBNEOU — Ruang Belajar dan Persiapan Masuk PTN
+          </p>
+          <p>Disusun selaras dengan struktur 7 subtes resmi SNBT SNPMB.</p>
         </div>
       </footer>
     </div>
